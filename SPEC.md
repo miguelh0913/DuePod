@@ -10,7 +10,7 @@
 
 1. **Campus Onboarding & Auth**
    - User enters a `.edu` email address → receives a one-time magic link/OTP → verifies account.
-   - User picks a handle (`xX_name_Xx`) and a validated Y2K theme preset (e.g., *Emo Dark*, *Neon Lime*, *Hot Magenta*) → lands on the MP3 Player Dashboard.
+   - User picks a handle (`xX_name_Xx`) and a validated Y2K theme preset (e.g., _Emo Dark_, _Neon Lime_, _Hot Magenta_) → lands on the MP3 Player Dashboard.
 2. **Syllabus PDF Ingestion (Async)**
    - User taps **Upload PDF** → client requests a short-lived presigned URL → uploads PDF directly to Cloudflare R2.
    - Client triggers a background parse job → polls job status until `completed`.
@@ -18,7 +18,7 @@
 3. **MP3 Player Navigation & Deadline Survival**
    - **Mobile:** Top half renders the glossy LCD screen (**Upcoming Trauma** & **Survived**); bottom half renders the interactive click wheel. Circular touch gestures scroll the highlighted deadline; the center `SELECT / OK` button opens item details or marks it **Survived**.
    - **Desktop:** Full Winamp/MySpace-style dashboard with keyboard shortcuts (`j`/`k` to navigate, `Enter` to toggle Survived).
-   - **Dynamic Mood Engine:** Stress level (`0–100%`) and Mood Badge (*Chill* → *Sweating* → *Full Panic!!*) recalculate automatically based on the nearest upcoming deadline and its grade weight.
+   - **Dynamic Mood Engine:** Stress level (`0–100%`) and Mood Badge (_Chill_ → _Sweating_ → _Full Panic!!_) recalculate automatically based on the nearest upcoming deadline and its grade weight.
 4. **Calendar Export**
    - User taps `MENU` → **Export `.ics`** → browser downloads an RFC 5545 `.ics` file containing all upcoming deadlines with 24-hour reminder alarms.
 
@@ -26,14 +26,14 @@
 
 ## 2. Data Models (PostgreSQL)
 
-| Table | Key Columns & Constraints | Purpose |
-| :--- | :--- | :--- |
-| **`users`** | `id` (UUID PK), `email` (UNIQUE, `.edu`), `username` (UNIQUE), `theme_config` (JSONB), `created_at` | Core student account and allowlisted Y2K UI theme tokens. |
-| **`courses`** | `id` (UUID PK), `user_id` (FK → `users`), `code` (e.g., `ORGO 201`), `professor`, `term`, `syllabus_key` (R2 key) | Groups deadlines by class and stores the original PDF reference. |
-| **`deadlines`** | `id` (UUID PK), `user_id` (FK), `course_id` (FK), `title`, `type` (`exam`\|`lab`\|`project`\|`quiz`), `due_at` (TIMESTAMPTZ), `weight_pct` (0–100), `status` (`upcoming`\|`survived`), `completed_at` | Individual tracked assignments powering progress bars and stress calculations. |
-| **`parse_jobs`** | `id` (UUID PK), `user_id` (FK), `file_key`, `status` (`queued`\|`processing`\|`completed`\|`failed`), `extracted_json` (JSONB), `error_msg`, `created_at` | Tracks asynchronous PDF extraction without blocking HTTP requests. |
+| Table            | Key Columns & Constraints                                                                                                                                                                             | Purpose                                                                        |
+| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| **`users`**      | `id` (UUID PK), `email` (UNIQUE, `.edu`), `username` (UNIQUE), `theme_config` (JSONB), `created_at`                                                                                                   | Core student account and allowlisted Y2K UI theme tokens.                      |
+| **`courses`**    | `id` (UUID PK), `user_id` (FK → `users`), `code` (e.g., `ORGO 201`), `professor`, `term`, `syllabus_key` (R2 key)                                                                                     | Groups deadlines by class and stores the original PDF reference.               |
+| **`deadlines`**  | `id` (UUID PK), `user_id` (FK), `course_id` (FK), `title`, `type` (`exam`\|`lab`\|`project`\|`quiz`), `due_at` (TIMESTAMPTZ), `weight_pct` (0–100), `status` (`upcoming`\|`survived`), `completed_at` | Individual tracked assignments powering progress bars and stress calculations. |
+| **`parse_jobs`** | `id` (UUID PK), `user_id` (FK), `file_key`, `status` (`queued`\|`processing`\|`completed`\|`failed`), `extracted_json` (JSONB), `error_msg`, `created_at`                                             | Tracks asynchronous PDF extraction without blocking HTTP requests.             |
 
-*Indexes:* `(user_id, status, due_at ASC)` on `deadlines`; `(user_id, created_at DESC)` on `parse_jobs`.
+_Indexes:_ `(user_id, status, due_at ASC)` on `deadlines`; `(user_id, created_at DESC)` on `parse_jobs`.
 
 ---
 
@@ -41,16 +41,16 @@
 
 All endpoints require an authenticated session cookie and validate payloads with Zod.
 
-| Method & Endpoint | Request Body / Params | Response (`2xx`) | Notes |
-| :--- | :--- | :--- | :--- |
-| `POST /api/uploads/presign` | `{ filename, contentType, sizeBytes }` | `200 { uploadUrl, fileKey }` | Enforces `application/pdf` and `<= 10MB`. |
-| `POST /api/syllabus/parse` | `{ fileKey, courseCode, professor? }` | `202 { jobId, status: "queued" }` | Rate-limited (5 parses/hour per user). |
-| `GET /api/syllabus/parse/:jobId` | Path param `jobId` | `200 { status, items?: DeadlineDraft[] }` | Polled by client until `completed` or `failed`. |
-| `POST /api/deadlines/batch` | `{ courseId, items: DeadlineInput[] }` | `201 { createdCount, deadlines[] }` | Commits user-reviewed syllabus items. |
-| `GET /api/deadlines` | Query: `?status=upcoming\|survived` | `200 { deadlines[], mood, stressPct }` | Returns sorted items + computed mood state. |
-| `PATCH /api/deadlines/:id` | `{ status?, title?, dueAt?, weightPct? }` | `200 { deadline }` | Toggles `upcoming` ↔ `survived` or edits fields. |
-| `DELETE /api/deadlines/:id` | Path param `id` | `204 No Content` | Hard-deletes a deadline owned by the user. |
-| `GET /api/calendar/export.ics` | None | `200 text/calendar` | Streams `.ics` file for all `upcoming` items. |
+| Method & Endpoint                | Request Body / Params                     | Response (`2xx`)                          | Notes                                            |
+| :------------------------------- | :---------------------------------------- | :---------------------------------------- | :----------------------------------------------- |
+| `POST /api/uploads/presign`      | `{ filename, contentType, sizeBytes }`    | `200 { uploadUrl, fileKey }`              | Enforces `application/pdf` and `<= 10MB`.        |
+| `POST /api/syllabus/parse`       | `{ fileKey, courseCode, professor? }`     | `202 { jobId, status: "queued" }`         | Rate-limited (5 parses/hour per user).           |
+| `GET /api/syllabus/parse/:jobId` | Path param `jobId`                        | `200 { status, items?: DeadlineDraft[] }` | Polled by client until `completed` or `failed`.  |
+| `POST /api/deadlines/batch`      | `{ courseId, items: DeadlineInput[] }`    | `201 { createdCount, deadlines[] }`       | Commits user-reviewed syllabus items.            |
+| `GET /api/deadlines`             | Query: `?status=upcoming\|survived`       | `200 { deadlines[], mood, stressPct }`    | Returns sorted items + computed mood state.      |
+| `PATCH /api/deadlines/:id`       | `{ status?, title?, dueAt?, weightPct? }` | `200 { deadline }`                        | Toggles `upcoming` ↔ `survived` or edits fields. |
+| `DELETE /api/deadlines/:id`      | Path param `id`                           | `204 No Content`                          | Hard-deletes a deadline owned by the user.       |
+| `GET /api/calendar/export.ics`   | None                                      | `200 text/calendar`                       | Streams `.ics` file for all `upcoming` items.    |
 
 ---
 
