@@ -1,36 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎧 DuePod
 
-## Getting Started
+**Your semester, tracked like it’s 2008.**
 
-First, run the development server:
+DuePod is a production-ready student deadline tracker and syllabus-to-calendar parser wrapped in a nostalgic, late-2000s Y2K emo pop-punk aesthetic. Built to replace sterile corporate to-do apps with a tactile handheld MP3 player UI—complete with a working scroll wheel on mobile, glowing progress bars, and a mood badge that escalates from *Chill* to *Full Panic* as exams close in.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## ✨ Features
+- **Syllabus PDF Extractor** – Drag and drop a course syllabus to auto-extract assignments, exams, and grading weights.
+- **Tactile MP3 Player UI (Mobile)** – Navigate your **Upcoming Trauma** and **Survived** lists using a responsive click wheel and hardware-style controls.
+- **Real-Time Mood & Countdown System** – Dynamic urgency states and pixel progress bars powered by exact deadline weights.
+- **Top 8 Study Buddies** – Connect with classmates via `.edu`-verified accounts and share live study statuses.
+- **Safe Y2K Customization** – Switch between dark charcoal, neon magenta, and electric lime presets with validated CSS theme tokens.
+- **Calendar Sync** – Export deadlines as `.ics` files or sync directly with Google Calendar.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 🛠️ Tech Stack
+- **Frontend:** Next.js (App Router), TypeScript, Tailwind CSS
+- **Backend & DB:** PostgreSQL, Drizzle ORM, Redis (Upstash)
+- **Auth & Storage:** `.edu` email verification, Cloudflare R2 (presigned uploads)
+- **Observability:** Sentry, Zod validation
