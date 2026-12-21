@@ -9,12 +9,19 @@
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check .",
 		"test": "vitest run",
-		"check": "pnpm typecheck && pnpm lint && pnpm test"
+		"check": "pnpm typecheck && pnpm lint && pnpm test",
+		"db:push": "node --env-file-if-exists=.env.local ./node_modules/drizzle-kit/bin.cjs push",
+		"db:generate": "node --env-file-if-exists=.env.local ./node_modules/drizzle-kit/bin.cjs generate",
+		"db:migrate": "node --env-file-if-exists=.env.local ./node_modules/drizzle-kit/bin.cjs migrate",
+		"db:seed": "node --env-file-if-exists=.env.local --import tsx src/db/seed.ts"
 	},
 	"dependencies": {
+		"drizzle-orm": "^0.45.4",
 		"next": "16.5.3",
+		"postgres": "^4.3.0",
 		"react": "19.3.1",
-		"react-dom": "19.3.1"
+		"react-dom": "19.3.1",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
@@ -23,7 +30,9 @@
 		"@types/react": "^19",
 		"@types/react-dom": "^19",
 		"@vitejs/plugin-react": "^6.3.1",
+		"drizzle-kit": "^0.31.11",
 		"tailwindcss": "4.3.3",
+		"tsx": "^4.23.16",
 		"typescript": "^5",
 		"vitest": "^5.1.2"
 	},
