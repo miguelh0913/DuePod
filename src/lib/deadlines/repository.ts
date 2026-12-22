@@ -1,8 +1,10 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { type Database, getDb } from "@/db";
 import { courses, deadlines } from "@/db/schema";
 import type {
+	BatchDeadlineItemInput,
+	CourseDTO,
 	CreateDeadlineInput,
 	DeadlineDTO,
 	DeadlineStatus,
@@ -164,4 +166,88 @@ export async function deleteDeadline(
 		.returning({ id: deadlines.id });
 
 	return Boolean(deleted);
+}
+
+export async function listCoursesForUser(
+	userId: string,
+	db?: Database,
+): Promise<CourseDTO[]> {
+	const client = db ?? getDb();
+	return client
+		.select({
+			id: courses.id,
+			code: courses.code,
+			professor: courses.professor,
+			term: courses.term,
+		})
+		.from(courses)
+		.where(eq(courses.userId, userId))
+		.orderBy(asc(courses.code));
+}
+
+export async function createDeadlinesBatch(
+	userId: string,
+	items: BatchDeadlineItemInput[],
+	db?: Database,
+): Promise<DeadlineDTO[]> {
+	const client = db ?? getDb();
+	const uniqueCourseIds = Array.from(
+		new Set(items.map((item) => item.courseId)),
+	);
+
+	return client.transaction(async (tx) => {
+		const ownedCourses = await tx
+			.select({ id: courses.id, code: courses.code })
+			.from(courses)
+			.where(
+				and(eq(courses.userId, userId), inArray(courses.id, uniqueCourseIds)),
+			);
+
+		if (ownedCourses.length !== uniqueCourseIds.length) {
+			const ownedIds = new Set(ownedCourses.map((course) => course.id));
+			const missingId = uniqueCourseIds.find((id) => !ownedIds.has(id));
+			throw new CourseNotFoundError(missingId);
+		}
+
+		const courseCodeById = new Map(
+			ownedCourses.map((course) => [course.id, course.code]),
+		);
+
+		const inserted = await tx
+			.insert(deadlines)
+			.values(
+				items.map((item) => ({
+					userId,
+					courseId: item.courseId,
+					title: item.title,
+					type: item.type,
+					dueAt: new Date(item.dueAt),
+					weightPct: item.weightPct,
+					status: "upcoming" as const,
+				})),
+			)
+			.returning();
+
+		if (inserted.length !== items.length) {
+			throw new Error("Failed to insert all batch deadlines.");
+		}
+
+		return inserted.map((row) => {
+			const courseCode = courseCodeById.get(row.courseId);
+			if (!courseCode) {
+				throw new CourseNotFoundError(row.courseId);
+			}
+			return {
+				id: row.id,
+				courseId: row.courseId,
+				courseCode,
+				title: row.title,
+				type: row.type,
+				dueAt: row.dueAt.toISOString(),
+				weightPct: row.weightPct,
+				status: row.status,
+				completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+			};
+		});
+	});
 }

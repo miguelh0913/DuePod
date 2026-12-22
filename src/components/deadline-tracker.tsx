@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { DeadlineDTO, DeadlineType } from "@/lib/deadlines/validation";
 import type { MoodLabel } from "@/lib/mood/engine";
+import { SyllabusUploader } from "./syllabus-uploader";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
 
@@ -246,6 +247,11 @@ export function DeadlineTracker({ onUnauthenticated }: DeadlineTrackerProps) {
 					</button>
 				</form>
 			</section>
+
+			<SyllabusUploader
+				onBatchCreated={() => void loadDeadlines()}
+				onUnauthenticated={onUnauthenticated}
+			/>
 
 			{error ? <p role="alert">{error}</p> : null}
 

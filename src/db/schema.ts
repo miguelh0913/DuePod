@@ -24,6 +24,21 @@ export const deadlineStatusEnum = pgEnum("deadline_status", [
 	"survived",
 ]);
 
+export const parseJobStatusEnum = pgEnum("parse_job_status", [
+	"pending_upload",
+	"uploaded",
+	"parsing",
+	"completed",
+	"failed",
+]);
+
+export interface StoredDeadlineDraft {
+	title: string;
+	type: "exam" | "lab" | "project" | "quiz";
+	dueAt: string;
+	weightPct: number;
+}
+
 export const users = pgTable("users", {
 	id: uuid("id").defaultRandom().primaryKey(),
 	email: text("email").notNull().unique(),
@@ -113,9 +128,46 @@ export const sessions = pgTable(
 	(table) => [index("sessions_user_id_idx").on(table.userId)],
 );
 
+export const parseJobs = pgTable(
+	"parse_jobs",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		r2ObjectKey: text("r2_object_key").notNull().unique(),
+		originalFilename: text("original_filename").notNull(),
+		fileSizeBytes: integer("file_size_bytes").notNull(),
+		status: parseJobStatusEnum("status").notNull().default("pending_upload"),
+		extractedItems: jsonb("extracted_items").$type<
+			StoredDeadlineDraft[] | null
+		>(),
+		errorMessage: text("error_message"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [
+		check(
+			"parse_jobs_file_size_range",
+			sql`${table.fileSizeBytes} > 0 AND ${table.fileSizeBytes} <= 10485760`,
+		),
+		index("parse_jobs_user_created_at_idx").on(
+			table.userId,
+			table.createdAt.desc(),
+		),
+	],
+);
+
 export type User = typeof users.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type Deadline = typeof deadlines.$inferSelect;
 export type NewDeadline = typeof deadlines.$inferInsert;
 export type AuthToken = typeof authTokens.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type ParseJob = typeof parseJobs.$inferSelect;
+export type NewParseJob = typeof parseJobs.$inferInsert;
+export type ParseJobStatus = ParseJob["status"];

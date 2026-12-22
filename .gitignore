@@ -36,6 +36,11 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local dev uploads (Slice 4 R2 adapter)
+/.local-uploads/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+!.env.example

@@ -26,12 +26,12 @@
 
 ## 2. Data Models (PostgreSQL)
 
-| Table            | Key Columns & Constraints                                                                                                                                                                             | Purpose                                                                        |
-| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
-| **`users`**      | `id` (UUID PK), `email` (UNIQUE, `.edu`), `username` (UNIQUE), `theme_config` (JSONB), `created_at`                                                                                                   | Core student account and allowlisted Y2K UI theme tokens.                      |
-| **`courses`**    | `id` (UUID PK), `user_id` (FK → `users`), `code` (e.g., `ORGO 201`), `professor`, `term`, `syllabus_key` (R2 key)                                                                                     | Groups deadlines by class and stores the original PDF reference.               |
-| **`deadlines`**  | `id` (UUID PK), `user_id` (FK), `course_id` (FK), `title`, `type` (`exam`\|`lab`\|`project`\|`quiz`), `due_at` (TIMESTAMPTZ), `weight_pct` (0–100), `status` (`upcoming`\|`survived`), `completed_at` | Individual tracked assignments powering progress bars and stress calculations. |
-| **`parse_jobs`** | `id` (UUID PK), `user_id` (FK), `file_key`, `status` (`queued`\|`processing`\|`completed`\|`failed`), `extracted_json` (JSONB), `error_msg`, `created_at`                                             | Tracks asynchronous PDF extraction without blocking HTTP requests.             |
+| Table            | Key Columns & Constraints                                                                                                                                                                                                                           | Purpose                                                                        |
+| :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| **`users`**      | `id` (UUID PK), `email` (UNIQUE, `.edu`), `username` (UNIQUE), `theme_config` (JSONB), `created_at`                                                                                                                                                 | Core student account and allowlisted Y2K UI theme tokens.                      |
+| **`courses`**    | `id` (UUID PK), `user_id` (FK → `users`), `code` (e.g., `ORGO 201`), `professor`, `term`, `syllabus_key` (R2 key)                                                                                                                                   | Groups deadlines by class and stores the original PDF reference.               |
+| **`deadlines`**  | `id` (UUID PK), `user_id` (FK), `course_id` (FK), `title`, `type` (`exam`\|`lab`\|`project`\|`quiz`), `due_at` (TIMESTAMPTZ), `weight_pct` (0–100), `status` (`upcoming`\|`survived`), `completed_at`                                               | Individual tracked assignments powering progress bars and stress calculations. |
+| **`parse_jobs`** | `id` (UUID PK), `user_id` (FK), `r2_object_key` (UNIQUE), `original_filename`, `file_size_bytes`, `status` (`pending_upload`\|`uploaded`\|`parsing`\|`completed`\|`failed`), `extracted_items` (JSONB), `error_message`, `created_at`, `updated_at` | Tracks PDF upload, AI extraction, and review drafts per user.                  |
 
 _Indexes:_ `(user_id, status, due_at ASC)` on `deadlines`; `(user_id, created_at DESC)` on `parse_jobs`.
 
@@ -41,16 +41,18 @@ _Indexes:_ `(user_id, status, due_at ASC)` on `deadlines`; `(user_id, created_at
 
 All endpoints require an authenticated session cookie and validate payloads with Zod.
 
-| Method & Endpoint                | Request Body / Params                     | Response (`2xx`)                          | Notes                                            |
-| :------------------------------- | :---------------------------------------- | :---------------------------------------- | :----------------------------------------------- |
-| `POST /api/uploads/presign`      | `{ filename, contentType, sizeBytes }`    | `200 { uploadUrl, fileKey }`              | Enforces `application/pdf` and `<= 10MB`.        |
-| `POST /api/syllabus/parse`       | `{ fileKey, courseCode, professor? }`     | `202 { jobId, status: "queued" }`         | Rate-limited (5 parses/hour per user).           |
-| `GET /api/syllabus/parse/:jobId` | Path param `jobId`                        | `200 { status, items?: DeadlineDraft[] }` | Polled by client until `completed` or `failed`.  |
-| `POST /api/deadlines/batch`      | `{ courseId, items: DeadlineInput[] }`    | `201 { createdCount, deadlines[] }`       | Commits user-reviewed syllabus items.            |
-| `GET /api/deadlines`             | Query: `?status=upcoming\|survived`       | `200 { deadlines[], mood, stressPct }`    | Returns sorted items + computed mood state.      |
-| `PATCH /api/deadlines/:id`       | `{ status?, title?, dueAt?, weightPct? }` | `200 { deadline }`                        | Toggles `upcoming` ↔ `survived` or edits fields. |
-| `DELETE /api/deadlines/:id`      | Path param `id`                           | `204 No Content`                          | Hard-deletes a deadline owned by the user.       |
-| `GET /api/calendar/export.ics`   | None                                      | `200 text/calendar`                       | Streams `.ics` file for all `upcoming` items.    |
+| Method & Endpoint                | Request Body / Params                                      | Response (`2xx`)                                 | Notes                                                                                                   |
+| :------------------------------- | :--------------------------------------------------------- | :----------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `POST /api/syllabi/presign`      | `{ filename, contentType, sizeBytes }`                     | `201 { jobId, uploadUrl, requiredHeaders, ... }` | Enforces `application/pdf`, `<= 10MB`, 5 jobs/hr per user; creates `parse_jobs` row (`pending_upload`). |
+| `PUT /api/syllabi/:jobId/upload` | Raw PDF body (`application/pdf`, dev local adapter only)   | `200 { jobId, status: "uploaded" }`              | Disabled (`404`) in production or when R2 is configured. Verifies `%PDF-` magic bytes and size cap.     |
+| `POST /api/syllabi/:jobId/parse` | Path param `jobId`                                         | `200 { job }`                                    | Verifies `%PDF-` magic bytes, extracts text, validates AI output via Zod, saves final job state.        |
+| `GET /api/syllabi/:jobId`        | Path param `jobId`                                         | `200 { job }`                                    | Returns user-scoped job status and `extractedItems` (omits `userId` and `r2ObjectKey`).                 |
+| `GET /api/courses`               | None                                                       | `200 { courses[] }`                              | Returns courses owned by the authenticated user (omits `userId` and `syllabusKey`).                     |
+| `POST /api/deadlines/batch`      | `{ items: [{ courseId, title, type, dueAt, weightPct }] }` | `201 { createdCount, deadlines[] }`              | 1–50 reviewed items; verifies `courseId` ownership per item and inserts atomically in a transaction.    |
+| `GET /api/deadlines`             | Query: `?status=upcoming\|survived`                        | `200 { deadlines[], mood, stressPct }`           | Returns sorted items + computed mood state.                                                             |
+| `PATCH /api/deadlines/:id`       | `{ status }`                                               | `200 { deadline }`                               | Toggles `upcoming` ↔ `survived`.                                                                        |
+| `DELETE /api/deadlines/:id`      | Path param `id`                                            | `204 No Content`                                 | Hard-deletes a deadline owned by the user.                                                              |
+| `GET /api/calendar/export.ics`   | None                                                       | `200 text/calendar`                              | Streams `.ics` file for all `upcoming` items.                                                           |
 
 ---
 
