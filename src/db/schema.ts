@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
 	check,
 	index,
+	integer,
 	jsonb,
 	pgEnum,
 	pgTable,
@@ -77,7 +78,44 @@ export const deadlines = pgTable(
 	],
 );
 
+export const authTokens = pgTable(
+	"auth_tokens",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		email: text("email").notNull(),
+		codeHash: text("code_hash").notNull(),
+		attempts: integer("attempts").notNull().default(0),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		consumedAt: timestamp("consumed_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [
+		index("auth_tokens_email_created_at_idx").on(table.email, table.createdAt),
+	],
+);
+
+export const sessions = pgTable(
+	"sessions",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		tokenHash: text("token_hash").notNull().unique(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [index("sessions_user_id_idx").on(table.userId)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type Deadline = typeof deadlines.$inferSelect;
 export type NewDeadline = typeof deadlines.$inferInsert;
+export type AuthToken = typeof authTokens.$inferSelect;
+export type Session = typeof sessions.$inferSelect;

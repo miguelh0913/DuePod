@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
+import {
+	getCurrentUser,
+	type SessionUser,
+	UnauthenticatedError,
+} from "@/lib/auth/session";
 import {
 	deleteDeadline,
 	updateDeadlineStatus,
@@ -8,6 +12,10 @@ import {
 	deadlineIdParamSchema,
 	updateDeadlineSchema,
 } from "@/lib/deadlines/validation";
+import {
+	internalErrorResponse,
+	unauthorizedResponse,
+} from "@/lib/http/responses";
 
 interface DeadlineRouteContext {
 	params: Promise<{ id: string }>;
@@ -17,6 +25,16 @@ export async function PATCH(
 	request: NextRequest,
 	context: DeadlineRouteContext,
 ) {
+	let user: SessionUser;
+	try {
+		user = await getCurrentUser();
+	} catch (error) {
+		if (error instanceof UnauthenticatedError) {
+			return unauthorizedResponse();
+		}
+		return internalErrorResponse("PATCH /api/deadlines/[id] auth", error);
+	}
+
 	const rawParams = await context.params;
 	const parsedParams = deadlineIdParamSchema.safeParse(rawParams);
 	if (!parsedParams.success) {
@@ -47,24 +65,37 @@ export async function PATCH(
 		);
 	}
 
-	const user = await getCurrentUser();
-	const deadline = await updateDeadlineStatus(
-		user.id,
-		parsedParams.data.id,
-		parsedBody.data.status,
-	);
+	try {
+		const deadline = await updateDeadlineStatus(
+			user.id,
+			parsedParams.data.id,
+			parsedBody.data.status,
+		);
 
-	if (!deadline) {
-		return Response.json({ error: "Deadline not found." }, { status: 404 });
+		if (!deadline) {
+			return Response.json({ error: "Deadline not found." }, { status: 404 });
+		}
+
+		return Response.json({ deadline });
+	} catch (error) {
+		return internalErrorResponse("PATCH /api/deadlines/[id]", error);
 	}
-
-	return Response.json({ deadline });
 }
 
 export async function DELETE(
 	_request: NextRequest,
 	context: DeadlineRouteContext,
 ) {
+	let user: SessionUser;
+	try {
+		user = await getCurrentUser();
+	} catch (error) {
+		if (error instanceof UnauthenticatedError) {
+			return unauthorizedResponse();
+		}
+		return internalErrorResponse("DELETE /api/deadlines/[id] auth", error);
+	}
+
 	const rawParams = await context.params;
 	const parsedParams = deadlineIdParamSchema.safeParse(rawParams);
 	if (!parsedParams.success) {
@@ -77,12 +108,15 @@ export async function DELETE(
 		);
 	}
 
-	const user = await getCurrentUser();
-	const deleted = await deleteDeadline(user.id, parsedParams.data.id);
+	try {
+		const deleted = await deleteDeadline(user.id, parsedParams.data.id);
 
-	if (!deleted) {
-		return Response.json({ error: "Deadline not found." }, { status: 404 });
+		if (!deleted) {
+			return Response.json({ error: "Deadline not found." }, { status: 404 });
+		}
+
+		return new Response(null, { status: 204 });
+	} catch (error) {
+		return internalErrorResponse("DELETE /api/deadlines/[id]", error);
 	}
-
-	return new Response(null, { status: 204 });
 }

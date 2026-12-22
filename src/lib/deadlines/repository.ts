@@ -32,7 +32,6 @@ export async function listDeadlines(
 	const rows = await client
 		.select({
 			id: deadlines.id,
-			userId: deadlines.userId,
 			courseId: deadlines.courseId,
 			courseCode: courses.code,
 			title: deadlines.title,
@@ -97,7 +96,6 @@ export async function createDeadline(
 
 	return {
 		id: inserted.id,
-		userId: inserted.userId,
 		courseId: inserted.courseId,
 		courseCode: course.code,
 		title: inserted.title,
@@ -143,7 +141,6 @@ export async function updateDeadlineStatus(
 
 	return {
 		id: updated.id,
-		userId: updated.userId,
 		courseId: updated.courseId,
 		courseCode: course.code,
 		title: updated.title,

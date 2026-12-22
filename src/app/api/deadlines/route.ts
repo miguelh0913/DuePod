@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
+import {
+	getCurrentUser,
+	type SessionUser,
+	UnauthenticatedError,
+} from "@/lib/auth/session";
 import {
 	CourseNotFoundError,
 	createDeadline,
@@ -9,9 +13,23 @@ import {
 	createDeadlineSchema,
 	listDeadlinesQuerySchema,
 } from "@/lib/deadlines/validation";
+import {
+	internalErrorResponse,
+	unauthorizedResponse,
+} from "@/lib/http/responses";
 import { computeMood } from "@/lib/mood/engine";
 
 export async function GET(request: NextRequest) {
+	let user: SessionUser;
+	try {
+		user = await getCurrentUser();
+	} catch (error) {
+		if (error instanceof UnauthenticatedError) {
+			return unauthorizedResponse();
+		}
+		return internalErrorResponse("GET /api/deadlines auth", error);
+	}
+
 	const rawStatus = request.nextUrl.searchParams.get("status") ?? undefined;
 	const parsedQuery = listDeadlinesQuerySchema.safeParse({ status: rawStatus });
 
@@ -25,18 +43,31 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	const user = await getCurrentUser();
-	const items = await listDeadlines(user.id, parsedQuery.data.status);
-	const upcomingForMood =
-		parsedQuery.data.status === "survived"
-			? await listDeadlines(user.id, "upcoming")
-			: items;
-	const { mood, stressPct } = computeMood(upcomingForMood);
+	try {
+		const items = await listDeadlines(user.id, parsedQuery.data.status);
+		const upcomingForMood =
+			parsedQuery.data.status === "survived"
+				? await listDeadlines(user.id, "upcoming")
+				: items;
+		const { mood, stressPct } = computeMood(upcomingForMood);
 
-	return Response.json({ deadlines: items, mood, stressPct });
+		return Response.json({ deadlines: items, mood, stressPct });
+	} catch (error) {
+		return internalErrorResponse("GET /api/deadlines", error);
+	}
 }
 
 export async function POST(request: NextRequest) {
+	let user: SessionUser;
+	try {
+		user = await getCurrentUser();
+	} catch (error) {
+		if (error instanceof UnauthenticatedError) {
+			return unauthorizedResponse();
+		}
+		return internalErrorResponse("POST /api/deadlines auth", error);
+	}
+
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -55,8 +86,6 @@ export async function POST(request: NextRequest) {
 		);
 	}
 
-	const user = await getCurrentUser();
-
 	try {
 		const deadline = await createDeadline(user.id, parsed.data);
 		return Response.json({ deadline }, { status: 201 });
@@ -64,6 +93,6 @@ export async function POST(request: NextRequest) {
 		if (error instanceof CourseNotFoundError) {
 			return Response.json({ error: error.message }, { status: 404 });
 		}
-		throw error;
+		return internalErrorResponse("POST /api/deadlines", error);
 	}
 }

@@ -41,7 +41,6 @@ export type UpdateDeadlineInput = z.infer<typeof updateDeadlineSchema>;
 
 export interface DeadlineDTO {
 	id: string;
-	userId: string;
 	courseId: string;
 	courseCode: string;
 	title: string;

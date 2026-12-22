@@ -6,9 +6,16 @@ const mockGetCurrentUser = vi.fn();
 const mockListDeadlines = vi.fn();
 const mockCreateDeadline = vi.fn();
 
-vi.mock("@/lib/auth/session", () => ({
-	getCurrentUser: () => mockGetCurrentUser(),
-}));
+vi.mock("@/lib/auth/session", async () => {
+	const actual =
+		await vi.importActual<typeof import("@/lib/auth/session")>(
+			"@/lib/auth/session",
+		);
+	return {
+		...actual,
+		getCurrentUser: () => mockGetCurrentUser(),
+	};
+});
 
 vi.mock("@/lib/deadlines/repository", async () => {
 	const actual = await vi.importActual<
@@ -21,18 +28,18 @@ vi.mock("@/lib/deadlines/repository", async () => {
 	};
 });
 
+import { UnauthenticatedError } from "@/lib/auth/session";
 import { CourseNotFoundError } from "@/lib/deadlines/repository";
 import { GET, POST } from "./route";
 
-const DEV_USER = {
+const AUTH_USER = {
 	id: "11111111-1111-4111-8111-111111111111",
-	email: "demo@duepod.edu",
-	username: "xX_demo_Xx",
+	email: "student@mit.edu",
+	username: "student_a1b2",
 };
 
 const SAMPLE_DEADLINE: DeadlineDTO = {
 	id: "22222222-2222-4222-8222-222222222222",
-	userId: DEV_USER.id,
 	courseId: "33333333-3333-4333-8333-333333333333",
 	courseCode: "ORGO 201",
 	title: "Midterm Exam",
@@ -48,14 +55,44 @@ describe("/api/deadlines route handlers", () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-10-14T18:00:00.000Z"));
-		mockGetCurrentUser.mockResolvedValue(DEV_USER);
+		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
 	});
 
-	it("GET returns 200 with deadlines, mood, and stressPct when status is omitted", async () => {
+	it("GET returns 401 before validating invalid query params", async () => {
+		mockGetCurrentUser.mockRejectedValue(new UnauthenticatedError());
+
+		const request = new NextRequest(
+			"http://localhost:3000/api/deadlines?status=invalid",
+		);
+		const response = await GET(request);
+		const body = await response.json();
+
+		expect(response.status).toBe(401);
+		expect(body).toEqual({ error: "Unauthorized." });
+		expect(mockListDeadlines).not.toHaveBeenCalled();
+	});
+
+	it("POST returns 401 before parsing invalid JSON or body", async () => {
+		mockGetCurrentUser.mockRejectedValue(new UnauthenticatedError());
+
+		const request = new NextRequest("http://localhost:3000/api/deadlines", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{not valid json",
+		});
+		const response = await POST(request);
+		const body = await response.json();
+
+		expect(response.status).toBe(401);
+		expect(body).toEqual({ error: "Unauthorized." });
+		expect(mockCreateDeadline).not.toHaveBeenCalled();
+	});
+
+	it("GET returns 200 with deadlines without userId, mood, and stressPct", async () => {
 		mockListDeadlines.mockResolvedValue([SAMPLE_DEADLINE]);
 
 		const request = new NextRequest("http://localhost:3000/api/deadlines");
@@ -63,13 +100,13 @@ describe("/api/deadlines route handlers", () => {
 		const body = await response.json();
 
 		expect(response.status).toBe(200);
-		// Due in 24h, 25% weight -> round((312/336) * 43.75) = 41% Sweating
 		expect(body).toEqual({
 			deadlines: [SAMPLE_DEADLINE],
 			mood: "Sweating",
 			stressPct: 41,
 		});
-		expect(mockListDeadlines).toHaveBeenCalledWith(DEV_USER.id, undefined);
+		expect(body.deadlines[0]).not.toHaveProperty("userId");
+		expect(mockListDeadlines).toHaveBeenCalledWith(AUTH_USER.id, undefined);
 	});
 
 	it("GET passes valid status filter to repository", async () => {
@@ -87,7 +124,7 @@ describe("/api/deadlines route handlers", () => {
 			mood: "Sweating",
 			stressPct: 41,
 		});
-		expect(mockListDeadlines).toHaveBeenCalledWith(DEV_USER.id, "upcoming");
+		expect(mockListDeadlines).toHaveBeenCalledWith(AUTH_USER.id, "upcoming");
 	});
 
 	it("GET ?status=survived computes mood from upcoming deadlines", async () => {
@@ -115,12 +152,12 @@ describe("/api/deadlines route handlers", () => {
 		});
 		expect(mockListDeadlines).toHaveBeenNthCalledWith(
 			1,
-			DEV_USER.id,
+			AUTH_USER.id,
 			"survived",
 		);
 		expect(mockListDeadlines).toHaveBeenNthCalledWith(
 			2,
-			DEV_USER.id,
+			AUTH_USER.id,
 			"upcoming",
 		);
 	});
@@ -133,6 +170,21 @@ describe("/api/deadlines route handlers", () => {
 
 		expect(response.status).toBe(400);
 		expect(mockListDeadlines).not.toHaveBeenCalled();
+	});
+
+	it("GET returns generic 500 JSON on unexpected DB error", async () => {
+		const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		mockListDeadlines.mockRejectedValue(
+			new Error("DETAIL: Key (user_id)=secret violates constraint"),
+		);
+
+		const request = new NextRequest("http://localhost:3000/api/deadlines");
+		const response = await GET(request);
+		const body = await response.json();
+
+		expect(response.status).toBe(500);
+		expect(body).toEqual({ error: "Internal server error." });
+		consoleSpy.mockRestore();
 	});
 
 	it("POST with valid payload returns 201 with created deadline", async () => {
@@ -153,7 +205,8 @@ describe("/api/deadlines route handlers", () => {
 
 		expect(response.status).toBe(201);
 		expect(body).toEqual({ deadline: SAMPLE_DEADLINE });
-		expect(mockCreateDeadline).toHaveBeenCalledWith(DEV_USER.id, {
+		expect(body.deadline).not.toHaveProperty("userId");
+		expect(mockCreateDeadline).toHaveBeenCalledWith(AUTH_USER.id, {
 			title: "Midterm Exam",
 			type: "exam",
 			dueAt: "2026-10-15T18:00:00.000Z",
@@ -190,7 +243,7 @@ describe("/api/deadlines route handlers", () => {
 		expect(mockCreateDeadline).not.toHaveBeenCalled();
 	});
 
-	it("POST returns 404 when target course is missing", async () => {
+	it("POST returns 404 when target course is missing or belongs to another user", async () => {
 		mockCreateDeadline.mockRejectedValue(
 			new CourseNotFoundError(SAMPLE_DEADLINE.courseId),
 		);
@@ -209,5 +262,29 @@ describe("/api/deadlines route handlers", () => {
 		const response = await POST(request);
 
 		expect(response.status).toBe(404);
+	});
+
+	it("POST returns generic 500 JSON on unexpected DB error", async () => {
+		const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		mockCreateDeadline.mockRejectedValue(
+			new Error("insert into deadlines failed: internal pg detail"),
+		);
+
+		const request = new NextRequest("http://localhost:3000/api/deadlines", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				title: "Midterm Exam",
+				type: "exam",
+				dueAt: "2026-10-15T18:00:00.000Z",
+				weightPct: 25,
+			}),
+		});
+		const response = await POST(request);
+		const body = await response.json();
+
+		expect(response.status).toBe(500);
+		expect(body).toEqual({ error: "Internal server error." });
+		consoleSpy.mockRestore();
 	});
 });

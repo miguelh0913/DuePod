@@ -6,7 +6,11 @@ import type { MoodLabel } from "@/lib/mood/engine";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
 
-export function DeadlineTracker() {
+interface DeadlineTrackerProps {
+	onUnauthenticated?: () => void;
+}
+
+export function DeadlineTracker({ onUnauthenticated }: DeadlineTrackerProps) {
 	const [deadlines, setDeadlines] = useState<DeadlineDTO[]>([]);
 	const [mood, setMood] = useState<MoodLabel>("Chill");
 	const [stressPct, setStressPct] = useState(0);
@@ -24,6 +28,10 @@ export function DeadlineTracker() {
 		try {
 			setError(null);
 			const response = await fetch("/api/deadlines", { cache: "no-store" });
+			if (response.status === 401) {
+				onUnauthenticated?.();
+				return;
+			}
 			const data = (await response.json()) as {
 				deadlines?: DeadlineDTO[];
 				mood?: MoodLabel;
@@ -45,7 +53,7 @@ export function DeadlineTracker() {
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [onUnauthenticated]);
 
 	useEffect(() => {
 		void loadDeadlines();
@@ -83,6 +91,10 @@ export function DeadlineTracker() {
 					weightPct: parsedWeight,
 				}),
 			});
+			if (response.status === 401) {
+				onUnauthenticated?.();
+				return;
+			}
 
 			const data = (await response.json()) as { error?: string };
 			if (!response.ok) {
@@ -114,6 +126,10 @@ export function DeadlineTracker() {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ status: nextStatus }),
 			});
+			if (response.status === 401) {
+				onUnauthenticated?.();
+				return;
+			}
 			const data = (await response.json()) as { error?: string };
 			if (!response.ok) {
 				throw new Error(data.error ?? "Failed to update deadline.");
@@ -137,6 +153,10 @@ export function DeadlineTracker() {
 			const response = await fetch(`/api/deadlines/${deadlineId}`, {
 				method: "DELETE",
 			});
+			if (response.status === 401) {
+				onUnauthenticated?.();
+				return;
+			}
 			if (!response.ok) {
 				let message = "Failed to delete deadline.";
 				try {

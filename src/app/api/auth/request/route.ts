@@ -1,0 +1,53 @@
+import type { NextRequest } from "next/server";
+import { generateOtpCode, hashOtpCode } from "@/lib/auth/crypto";
+import { sendOtpCode } from "@/lib/auth/mailer";
+import { issueOtpToken } from "@/lib/auth/repository";
+import {
+	OTP_TTL_MINUTES,
+	OTP_TTL_MS,
+	requestAuthSchema,
+} from "@/lib/auth/validation";
+import { internalErrorResponse, jsonNoStore } from "@/lib/http/responses";
+
+export async function POST(request: NextRequest) {
+	let body: unknown;
+	try {
+		body = await request.json();
+	} catch {
+		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	}
+
+	const parsed = requestAuthSchema.safeParse(body);
+	if (!parsed.success) {
+		return jsonNoStore(
+			{
+				error: "Invalid email address.",
+				issues: parsed.error.issues,
+			},
+			{ status: 400 },
+		);
+	}
+
+	try {
+		const { email } = parsed.data;
+		const code = generateOtpCode();
+		const codeHash = hashOtpCode(email, code);
+		const now = new Date();
+		const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+
+		await issueOtpToken(email, codeHash, expiresAt, now);
+		await sendOtpCode({ email, code, expiresInMinutes: OTP_TTL_MINUTES });
+
+		return jsonNoStore(
+			{
+				ok: true,
+				expiresInMinutes: OTP_TTL_MINUTES,
+			},
+			{ status: 200 },
+		);
+	} catch (error) {
+		return internalErrorResponse("POST /api/auth/request", error, {
+			noStore: true,
+		});
+	}
+}

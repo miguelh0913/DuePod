@@ -1,54 +1,37 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { type Database, getDb } from "@/db";
-import { users } from "@/db/schema";
+import { cookies } from "next/headers";
+import type { Database } from "@/db";
+import { getSessionCookieName } from "./cookies";
+import { hashSessionToken } from "./crypto";
+import { getSessionUserByTokenHash } from "./repository";
+import type { AuthUserDTO } from "./validation";
 
-export const DEV_USER_EMAIL = "demo@duepod.edu";
-export const DEV_USER_USERNAME = "xX_demo_Xx";
+export type SessionUser = AuthUserDTO;
 
-export interface SessionUser {
-	id: string;
-	email: string;
-	username: string;
-}
-
-export class DevSessionDisabledError extends Error {
-	constructor() {
-		super("Temporary dev user lookup is disabled in production.");
-		this.name = "DevSessionDisabledError";
+export class UnauthenticatedError extends Error {
+	constructor(message = "Authentication required.") {
+		super(message);
+		this.name = "UnauthenticatedError";
 	}
 }
 
-export class DevUserNotFoundError extends Error {
-	constructor() {
-		super("Dev user not found. Run `pnpm db:seed` to initialize local data.");
-		this.name = "DevUserNotFoundError";
+export async function getSessionUser(
+	db?: Database,
+): Promise<SessionUser | null> {
+	const cookieStore = await cookies();
+	const rawToken = cookieStore.get(getSessionCookieName())?.value;
+	if (!rawToken) {
+		return null;
 	}
+
+	const tokenHash = hashSessionToken(rawToken);
+	return getSessionUserByTokenHash(tokenHash, new Date(), db);
 }
 
-/**
- * Temporary Slice 1 session lookup backed by the seeded local dev user.
- * Fails fast in production so real auth must replace this before deployment.
- */
 export async function getCurrentUser(db?: Database): Promise<SessionUser> {
-	if (process.env.NODE_ENV === "production") {
-		throw new DevSessionDisabledError();
-	}
-
-	const client = db ?? getDb();
-	const [user] = await client
-		.select({
-			id: users.id,
-			email: users.email,
-			username: users.username,
-		})
-		.from(users)
-		.where(eq(users.email, DEV_USER_EMAIL))
-		.limit(1);
-
+	const user = await getSessionUser(db);
 	if (!user) {
-		throw new DevUserNotFoundError();
+		throw new UnauthenticatedError();
 	}
-
 	return user;
 }

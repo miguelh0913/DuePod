@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { DEV_USER_EMAIL, DEV_USER_USERNAME } from "../lib/auth/session";
 import { closeDb, getDb } from "./index";
 import { courses, users } from "./schema";
 
+const DEV_USER_EMAIL = "demo@duepod.edu";
+const DEV_USER_USERNAME = "xX_demo_Xx";
 const DEV_COURSE_CODE = "ORGO 201";
 
 async function seed() {
