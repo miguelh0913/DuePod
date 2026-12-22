@@ -9,6 +9,7 @@ import {
 	createDeadlineSchema,
 	listDeadlinesQuerySchema,
 } from "@/lib/deadlines/validation";
+import { computeMood } from "@/lib/mood/engine";
 
 export async function GET(request: NextRequest) {
 	const rawStatus = request.nextUrl.searchParams.get("status") ?? undefined;
@@ -26,8 +27,13 @@ export async function GET(request: NextRequest) {
 
 	const user = await getCurrentUser();
 	const items = await listDeadlines(user.id, parsedQuery.data.status);
+	const upcomingForMood =
+		parsedQuery.data.status === "survived"
+			? await listDeadlines(user.id, "upcoming")
+			: items;
+	const { mood, stressPct } = computeMood(upcomingForMood);
 
-	return Response.json({ deadlines: items });
+	return Response.json({ deadlines: items, mood, stressPct });
 }
 
 export async function POST(request: NextRequest) {

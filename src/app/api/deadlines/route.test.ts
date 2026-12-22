@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeadlineDTO } from "@/lib/deadlines/validation";
 
 const mockGetCurrentUser = vi.fn();
@@ -46,10 +46,16 @@ const SAMPLE_DEADLINE: DeadlineDTO = {
 describe("/api/deadlines route handlers", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date("2026-10-14T18:00:00.000Z"));
 		mockGetCurrentUser.mockResolvedValue(DEV_USER);
 	});
 
-	it("GET returns 200 with deadlines and status undefined when omitted", async () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("GET returns 200 with deadlines, mood, and stressPct when status is omitted", async () => {
 		mockListDeadlines.mockResolvedValue([SAMPLE_DEADLINE]);
 
 		const request = new NextRequest("http://localhost:3000/api/deadlines");
@@ -57,7 +63,12 @@ describe("/api/deadlines route handlers", () => {
 		const body = await response.json();
 
 		expect(response.status).toBe(200);
-		expect(body).toEqual({ deadlines: [SAMPLE_DEADLINE] });
+		// Due in 24h, 25% weight -> round((312/336) * 43.75) = 41% Sweating
+		expect(body).toEqual({
+			deadlines: [SAMPLE_DEADLINE],
+			mood: "Sweating",
+			stressPct: 41,
+		});
 		expect(mockListDeadlines).toHaveBeenCalledWith(DEV_USER.id, undefined);
 	});
 
@@ -68,9 +79,50 @@ describe("/api/deadlines route handlers", () => {
 			"http://localhost:3000/api/deadlines?status=upcoming",
 		);
 		const response = await GET(request);
+		const body = await response.json();
 
 		expect(response.status).toBe(200);
+		expect(body).toEqual({
+			deadlines: [SAMPLE_DEADLINE],
+			mood: "Sweating",
+			stressPct: 41,
+		});
 		expect(mockListDeadlines).toHaveBeenCalledWith(DEV_USER.id, "upcoming");
+	});
+
+	it("GET ?status=survived computes mood from upcoming deadlines", async () => {
+		const survivedDeadline: DeadlineDTO = {
+			...SAMPLE_DEADLINE,
+			id: "44444444-4444-4444-8444-444444444444",
+			status: "survived",
+			completedAt: "2026-10-14T12:00:00.000Z",
+		};
+		mockListDeadlines
+			.mockResolvedValueOnce([survivedDeadline])
+			.mockResolvedValueOnce([SAMPLE_DEADLINE]);
+
+		const request = new NextRequest(
+			"http://localhost:3000/api/deadlines?status=survived",
+		);
+		const response = await GET(request);
+		const body = await response.json();
+
+		expect(response.status).toBe(200);
+		expect(body).toEqual({
+			deadlines: [survivedDeadline],
+			mood: "Sweating",
+			stressPct: 41,
+		});
+		expect(mockListDeadlines).toHaveBeenNthCalledWith(
+			1,
+			DEV_USER.id,
+			"survived",
+		);
+		expect(mockListDeadlines).toHaveBeenNthCalledWith(
+			2,
+			DEV_USER.id,
+			"upcoming",
+		);
 	});
 
 	it("GET returns 400 on invalid status without calling repository", async () => {

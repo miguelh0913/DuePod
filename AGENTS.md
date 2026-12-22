@@ -19,3 +19,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Guardrails
 
 - After every code change, run `pnpm check` (`typecheck`, `lint`, and `test`) and ensure it passes before reporting completion.
+
+## Security Invariants
+
+- Keep `import "server-only";` at the top of all DB, auth, and repository modules (`src/db/index.ts`, `src/lib/auth/session.ts`, `src/lib/deadlines/repository.ts`).
+- Scope every query and mutation on user-owned tables by `userId` in the repository layer; never trust client-supplied `userId`.
+- Return `404` for both missing records and cross-user access to avoid leaking resource existence.
+- Validate all route params, query strings, and JSON bodies with Zod; reject invalid inputs with `400` before calling repositories.
+- Derive request identity via `getCurrentUser()` in every API route; keep the temporary dev session hard-disabled in production.
+- Preserve `SPEC.md` non-goals (no custom HTML/CSS injection).

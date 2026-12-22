@@ -25,10 +25,19 @@ export const listDeadlinesQuerySchema = z.object({
 	status: deadlineStatusSchema.optional(),
 });
 
+export const deadlineIdParamSchema = z.object({
+	id: z.uuid("Deadline id must be a valid UUID."),
+});
+
+export const updateDeadlineSchema = z.strictObject({
+	status: deadlineStatusSchema,
+});
+
 export type DeadlineType = z.infer<typeof deadlineTypeSchema>;
 export type DeadlineStatus = z.infer<typeof deadlineStatusSchema>;
 export type CreateDeadlineInput = z.infer<typeof createDeadlineSchema>;
 export type ListDeadlinesQuery = z.infer<typeof listDeadlinesQuerySchema>;
+export type UpdateDeadlineInput = z.infer<typeof updateDeadlineSchema>;
 
 export interface DeadlineDTO {
 	id: string;

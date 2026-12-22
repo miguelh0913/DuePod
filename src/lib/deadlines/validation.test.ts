@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createDeadlineSchema, listDeadlinesQuerySchema } from "./validation";
+import {
+	createDeadlineSchema,
+	deadlineIdParamSchema,
+	listDeadlinesQuerySchema,
+	updateDeadlineSchema,
+} from "./validation";
 
 const VALID_UUID = "550e8400-e29b-41d4-a716-446655440000";
 
@@ -108,6 +113,39 @@ describe("listDeadlinesQuerySchema", () => {
 		).toBe(true);
 		expect(
 			listDeadlinesQuerySchema.safeParse({ status: "archived" }).success,
+		).toBe(false);
+	});
+});
+
+describe("deadlineIdParamSchema", () => {
+	it("accepts a valid UUID and rejects invalid ids", () => {
+		expect(deadlineIdParamSchema.safeParse({ id: VALID_UUID }).success).toBe(
+			true,
+		);
+		expect(deadlineIdParamSchema.safeParse({ id: "not-a-uuid" }).success).toBe(
+			false,
+		);
+		expect(deadlineIdParamSchema.safeParse({ id: "" }).success).toBe(false);
+	});
+});
+
+describe("updateDeadlineSchema", () => {
+	it("accepts upcoming and survived status updates only", () => {
+		expect(updateDeadlineSchema.safeParse({ status: "upcoming" }).success).toBe(
+			true,
+		);
+		expect(updateDeadlineSchema.safeParse({ status: "survived" }).success).toBe(
+			true,
+		);
+		expect(updateDeadlineSchema.safeParse({}).success).toBe(false);
+		expect(updateDeadlineSchema.safeParse({ status: "archived" }).success).toBe(
+			false,
+		);
+		expect(
+			updateDeadlineSchema.safeParse({
+				status: "survived",
+				userId: VALID_UUID,
+			}).success,
 		).toBe(false);
 	});
 });

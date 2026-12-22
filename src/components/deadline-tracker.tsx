@@ -2,13 +2,17 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type { DeadlineDTO, DeadlineType } from "@/lib/deadlines/validation";
+import type { MoodLabel } from "@/lib/mood/engine";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
 
 export function DeadlineTracker() {
 	const [deadlines, setDeadlines] = useState<DeadlineDTO[]>([]);
+	const [mood, setMood] = useState<MoodLabel>("Chill");
+	const [stressPct, setStressPct] = useState(0);
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
+	const [busyId, setBusyId] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
 	const [title, setTitle] = useState("");
@@ -22,6 +26,8 @@ export function DeadlineTracker() {
 			const response = await fetch("/api/deadlines", { cache: "no-store" });
 			const data = (await response.json()) as {
 				deadlines?: DeadlineDTO[];
+				mood?: MoodLabel;
+				stressPct?: number;
 				error?: string;
 			};
 
@@ -30,6 +36,8 @@ export function DeadlineTracker() {
 			}
 
 			setDeadlines(data.deadlines ?? []);
+			setMood(data.mood ?? "Chill");
+			setStressPct(data.stressPct ?? 0);
 		} catch (err) {
 			setError(
 				err instanceof Error ? err.message : "Failed to load deadlines.",
@@ -92,6 +100,63 @@ export function DeadlineTracker() {
 			);
 		} finally {
 			setSubmitting(false);
+		}
+	}
+
+	async function handleToggleStatus(deadline: DeadlineDTO) {
+		const nextStatus = deadline.status === "upcoming" ? "survived" : "upcoming";
+		setError(null);
+		setBusyId(deadline.id);
+
+		try {
+			const response = await fetch(`/api/deadlines/${deadline.id}`, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ status: nextStatus }),
+			});
+			const data = (await response.json()) as { error?: string };
+			if (!response.ok) {
+				throw new Error(data.error ?? "Failed to update deadline.");
+			}
+
+			await loadDeadlines();
+		} catch (err) {
+			setError(
+				err instanceof Error ? err.message : "Failed to update deadline.",
+			);
+		} finally {
+			setBusyId(null);
+		}
+	}
+
+	async function handleDelete(deadlineId: string) {
+		setError(null);
+		setBusyId(deadlineId);
+
+		try {
+			const response = await fetch(`/api/deadlines/${deadlineId}`, {
+				method: "DELETE",
+			});
+			if (!response.ok) {
+				let message = "Failed to delete deadline.";
+				try {
+					const data = (await response.json()) as { error?: string };
+					if (data.error) {
+						message = data.error;
+					}
+				} catch {
+					// Ignore non-JSON error bodies.
+				}
+				throw new Error(message);
+			}
+
+			await loadDeadlines();
+		} catch (err) {
+			setError(
+				err instanceof Error ? err.message : "Failed to delete deadline.",
+			);
+		} finally {
+			setBusyId(null);
 		}
 	}
 
@@ -168,21 +233,47 @@ export function DeadlineTracker() {
 				<h2 id="deadlines-heading">Deadlines</h2>
 				{loading ? (
 					<p>Loading deadlines...</p>
-				) : deadlines.length === 0 ? (
-					<p>No deadlines yet.</p>
 				) : (
-					<ul>
-						{deadlines.map((deadline) => (
-							<li key={deadline.id}>
-								<strong>{deadline.title}</strong> ({deadline.courseCode} ·{" "}
-								{deadline.type}) — due{" "}
-								<time dateTime={deadline.dueAt}>
-									{new Date(deadline.dueAt).toLocaleString()}
-								</time>{" "}
-								· {deadline.weightPct}% · {deadline.status}
-							</li>
-						))}
-					</ul>
+					<>
+						<p>
+							Mood: <strong>{mood}</strong> ({stressPct}% stress)
+						</p>
+						{deadlines.length === 0 ? (
+							<p>No deadlines yet.</p>
+						) : (
+							<ul>
+								{deadlines.map((deadline) => {
+									const isBusy = busyId === deadline.id;
+									return (
+										<li key={deadline.id}>
+											<strong>{deadline.title}</strong> ({deadline.courseCode} ·{" "}
+											{deadline.type}) — due{" "}
+											<time dateTime={deadline.dueAt}>
+												{new Date(deadline.dueAt).toLocaleString()}
+											</time>{" "}
+											· {deadline.weightPct}% · {deadline.status}{" "}
+											<button
+												type="button"
+												disabled={isBusy}
+												onClick={() => void handleToggleStatus(deadline)}
+											>
+												{deadline.status === "upcoming"
+													? "Mark survived"
+													: "Mark upcoming"}
+											</button>{" "}
+											<button
+												type="button"
+												disabled={isBusy}
+												onClick={() => void handleDelete(deadline.id)}
+											>
+												Delete
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+						)}
+					</>
 				)}
 			</section>
 		</div>

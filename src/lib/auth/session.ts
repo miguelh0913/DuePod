@@ -1,3 +1,4 @@
+import "server-only";
 import { eq } from "drizzle-orm";
 import { type Database, getDb } from "@/db";
 import { users } from "@/db/schema";

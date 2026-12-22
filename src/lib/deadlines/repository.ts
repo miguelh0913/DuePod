@@ -1,3 +1,4 @@
+import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { type Database, getDb } from "@/db";
 import { courses, deadlines } from "@/db/schema";
@@ -108,4 +109,62 @@ export async function createDeadline(
 			? inserted.completedAt.toISOString()
 			: null,
 	};
+}
+
+export async function updateDeadlineStatus(
+	userId: string,
+	id: string,
+	status: DeadlineStatus,
+	db?: Database,
+): Promise<DeadlineDTO | null> {
+	const client = db ?? getDb();
+	const [updated] = await client
+		.update(deadlines)
+		.set({
+			status,
+			completedAt: status === "survived" ? new Date() : null,
+		})
+		.where(and(eq(deadlines.id, id), eq(deadlines.userId, userId)))
+		.returning();
+
+	if (!updated) {
+		return null;
+	}
+
+	const [course] = await client
+		.select({ code: courses.code })
+		.from(courses)
+		.where(and(eq(courses.id, updated.courseId), eq(courses.userId, userId)))
+		.limit(1);
+
+	if (!course) {
+		return null;
+	}
+
+	return {
+		id: updated.id,
+		userId: updated.userId,
+		courseId: updated.courseId,
+		courseCode: course.code,
+		title: updated.title,
+		type: updated.type,
+		dueAt: updated.dueAt.toISOString(),
+		weightPct: updated.weightPct,
+		status: updated.status,
+		completedAt: updated.completedAt ? updated.completedAt.toISOString() : null,
+	};
+}
+
+export async function deleteDeadline(
+	userId: string,
+	id: string,
+	db?: Database,
+): Promise<boolean> {
+	const client = db ?? getDb();
+	const [deleted] = await client
+		.delete(deadlines)
+		.where(and(eq(deadlines.id, id), eq(deadlines.userId, userId)))
+		.returning({ id: deadlines.id });
+
+	return Boolean(deleted);
 }
