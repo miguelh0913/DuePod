@@ -10,6 +10,7 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { updateThemeSchema } from "@/lib/theme/presets";
 
 export async function PATCH(request: NextRequest) {
@@ -23,6 +24,11 @@ export async function PATCH(request: NextRequest) {
 		return internalErrorResponse("PATCH /api/profile/theme auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	let body: unknown;

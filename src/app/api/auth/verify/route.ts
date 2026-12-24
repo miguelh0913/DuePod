@@ -16,8 +16,21 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import {
+	enforceRateLimit,
+	getClientIp,
+	hashEmailForRateLimit,
+} from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+	const ipLimitResponse = await enforceRateLimit(
+		"authVerifyIp",
+		getClientIp(request.headers),
+	);
+	if (ipLimitResponse) {
+		return ipLimitResponse;
+	}
+
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -36,8 +49,16 @@ export async function POST(request: NextRequest) {
 		);
 	}
 
+	const { email, code } = parsed.data;
+	const emailLimitResponse = await enforceRateLimit(
+		"authVerifyEmail",
+		hashEmailForRateLimit(email),
+	);
+	if (emailLimitResponse) {
+		return emailLimitResponse;
+	}
+
 	try {
-		const { email, code } = parsed.data;
 		const now = new Date();
 		const codeHash = hashOtpCode(email, code);
 

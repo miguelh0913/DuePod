@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/session";
 import { CourseDeleteConflictError } from "@/lib/deadlines/repository";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 
 const mockGetCurrentUser = vi.fn();
 const mockUpdateCourse = vi.fn();
@@ -54,6 +55,7 @@ function makeContext(id: string) {
 describe("/api/courses/[id]", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 

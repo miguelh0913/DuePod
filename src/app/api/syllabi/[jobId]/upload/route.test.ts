@@ -91,7 +91,24 @@ describe("PUT /api/syllabi/[jobId]/upload", () => {
 		);
 		const response = await PUT(request, makeContext(JOB_ID));
 		expect(response.status).toBe(404);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(mockGetCurrentUser).not.toHaveBeenCalled();
+	});
+
+	it("real isLocalStorageEnabled() returns false in production even without R2 env vars", async () => {
+		const { isLocalStorageEnabled: realIsLocalStorageEnabled } =
+			await vi.importActual<typeof import("@/lib/storage/r2")>(
+				"@/lib/storage/r2",
+			);
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("R2_ACCOUNT_ID", "");
+		vi.stubEnv("R2_ENDPOINT", "");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "");
+		vi.stubEnv("R2_BUCKET_NAME", "");
+
+		expect(realIsLocalStorageEnabled()).toBe(false);
+		vi.unstubAllEnvs();
 	});
 
 	it("returns 401 before validating params or body", async () => {

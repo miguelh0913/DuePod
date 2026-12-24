@@ -19,6 +19,7 @@ import {
 	NO_STORE_HEADERS,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 interface CourseRouteContext {
 	params: Promise<{ id: string }>;
@@ -35,6 +36,11 @@ export async function PATCH(request: NextRequest, context: CourseRouteContext) {
 		return internalErrorResponse("PATCH /api/courses/[id] auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;
@@ -98,6 +104,11 @@ export async function DELETE(
 		return internalErrorResponse("DELETE /api/courses/[id] auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;

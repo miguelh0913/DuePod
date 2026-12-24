@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/session";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 
 const mockGetCurrentUser = vi.fn();
 const mockUpdateUserThemeConfig = vi.fn();
@@ -33,6 +34,7 @@ const AUTH_USER = {
 describe("PATCH /api/profile/theme", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 

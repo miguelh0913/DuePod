@@ -43,3 +43,39 @@ export function internalErrorResponse(
 		{ status: 500 },
 	);
 }
+
+export interface RateLimitResponseMeta {
+	limit: number;
+	remaining: number;
+	resetAtSeconds: number;
+	retryAfterSeconds: number;
+	message?: string;
+}
+
+export function rateLimitExceededResponse(
+	meta: RateLimitResponseMeta,
+): NextResponse {
+	const retryAfter = Math.max(1, Math.ceil(meta.retryAfterSeconds));
+	const remaining = Math.max(0, Math.floor(meta.remaining));
+	const limit = Math.max(1, Math.floor(meta.limit));
+	const reset = Math.max(0, Math.ceil(meta.resetAtSeconds));
+
+	return jsonNoStore(
+		{ error: meta.message ?? "Too many requests. Please try again later." },
+		{
+			status: 429,
+			headers: {
+				"Retry-After": String(retryAfter),
+				"X-RateLimit-Limit": String(limit),
+				"X-RateLimit-Remaining": String(remaining),
+				"X-RateLimit-Reset": String(reset),
+			},
+		},
+	);
+}
+
+export function serviceUnavailableResponse(
+	message = "Service temporarily unavailable. Please try again.",
+): NextResponse {
+	return jsonNoStore({ error: message }, { status: 503 });
+}

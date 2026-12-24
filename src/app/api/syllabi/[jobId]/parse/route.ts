@@ -15,6 +15,7 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
 	readSyllabusBytesBounded,
 	SyllabusObjectNotFoundError,
@@ -78,6 +79,11 @@ export async function POST(
 				noStore: true,
 			},
 		);
+	}
+
+	const rateLimitResponse = await enforceRateLimit("syllabusBurst", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;

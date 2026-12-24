@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/session";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 
 const mockGetCurrentUser = vi.fn();
 const mockListCoursesForUser = vi.fn();
@@ -41,6 +42,7 @@ const SAMPLE_COURSE = {
 describe("/api/courses", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 
@@ -191,6 +193,41 @@ describe("/api/courses", () => {
 			expect(response.headers.get("Cache-Control")).toBe("no-store");
 			expect(body).toEqual({ error: "Internal server error." });
 			consoleSpy.mockRestore();
+		});
+
+		it("returns 401 before 429 even when userWrite limit is exhausted", async () => {
+			mockCreateCourse.mockResolvedValue(SAMPLE_COURSE);
+			for (let i = 0; i < 60; i += 1) {
+				const res = await POST(
+					new NextRequest("http://localhost:3000/api/courses", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ code: "CS 101" }),
+					}),
+				);
+				expect(res.status).toBe(201);
+			}
+
+			const limited = await POST(
+				new NextRequest("http://localhost:3000/api/courses", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ code: "CS 101" }),
+				}),
+			);
+			expect(limited.status).toBe(429);
+			expect(limited.headers.get("X-RateLimit-Limit")).toBe("60");
+			expect(limited.headers.get("Retry-After")).toBeTruthy();
+
+			mockGetCurrentUser.mockRejectedValueOnce(new UnauthenticatedError());
+			const unauth = await POST(
+				new NextRequest("http://localhost:3000/api/courses", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: "{bad json",
+				}),
+			);
+			expect(unauth.status).toBe(401);
 		});
 	});
 });

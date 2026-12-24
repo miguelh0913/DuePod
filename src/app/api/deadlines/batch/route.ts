@@ -14,6 +14,7 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
 	let user: SessionUser;
@@ -26,6 +27,11 @@ export async function POST(request: NextRequest) {
 		return internalErrorResponse("POST /api/deadlines/batch auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	let body: unknown;

@@ -11,6 +11,7 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
 	let user: SessionUser;
@@ -46,6 +47,11 @@ export async function POST(request: NextRequest) {
 		return internalErrorResponse("POST /api/courses auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	let body: unknown;

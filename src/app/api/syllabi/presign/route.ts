@@ -7,8 +7,10 @@ import {
 import {
 	internalErrorResponse,
 	jsonNoStore,
+	rateLimitExceededResponse,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
 	createPresignedSyllabusUpload,
 	generateSyllabusObjectKey,
@@ -21,6 +23,7 @@ import {
 	RateLimitExceededError,
 } from "@/lib/syllabi/repository";
 import {
+	MAX_PARSE_JOBS_PER_HOUR,
 	presignUploadSchema,
 	sanitizeDisplayFilename,
 } from "@/lib/syllabi/validation";
@@ -36,6 +39,11 @@ export async function POST(request: NextRequest) {
 		return internalErrorResponse("POST /api/syllabi/presign auth", error, {
 			noStore: true,
 		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("syllabusBurst", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	let body: unknown;
@@ -89,13 +97,13 @@ export async function POST(request: NextRequest) {
 		);
 	} catch (error) {
 		if (error instanceof RateLimitExceededError) {
-			return jsonNoStore(
-				{ error: error.message },
-				{
-					status: 429,
-					headers: { "Retry-After": String(error.retryAfterSeconds) },
-				},
-			);
+			return rateLimitExceededResponse({
+				limit: MAX_PARSE_JOBS_PER_HOUR,
+				remaining: 0,
+				resetAtSeconds: Math.ceil(Date.now() / 1000) + error.retryAfterSeconds,
+				retryAfterSeconds: error.retryAfterSeconds,
+				message: error.message,
+			});
 		}
 		if (createdJobId) {
 			try {

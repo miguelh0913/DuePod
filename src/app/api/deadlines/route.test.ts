@@ -30,6 +30,7 @@ vi.mock("@/lib/deadlines/repository", async () => {
 
 import { UnauthenticatedError } from "@/lib/auth/session";
 import { CourseNotFoundError } from "@/lib/deadlines/repository";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 import { GET, POST } from "./route";
 
 const AUTH_USER = {
@@ -53,6 +54,7 @@ const SAMPLE_DEADLINE: DeadlineDTO = {
 describe("/api/deadlines route handlers", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-10-14T18:00:00.000Z"));
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
@@ -72,6 +74,7 @@ describe("/api/deadlines route handlers", () => {
 		const body = await response.json();
 
 		expect(response.status).toBe(401);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(body).toEqual({ error: "Unauthorized." });
 		expect(mockListDeadlines).not.toHaveBeenCalled();
 	});
@@ -100,6 +103,7 @@ describe("/api/deadlines route handlers", () => {
 		const body = await response.json();
 
 		expect(response.status).toBe(200);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(body).toEqual({
 			deadlines: [SAMPLE_DEADLINE],
 			mood: "Sweating",

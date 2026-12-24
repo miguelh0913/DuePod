@@ -5,6 +5,7 @@ import {
 	ExtractionValidationError,
 } from "@/lib/ai/syllabus-extractor";
 import { UnauthenticatedError } from "@/lib/auth/session";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 import type { ParseJobDTO } from "@/lib/syllabi/validation";
 
 const mockGetCurrentUser = vi.fn();
@@ -122,6 +123,7 @@ function makeJobDTO(overrides: Partial<ParseJobDTO> = {}): ParseJobDTO {
 describe("POST /api/syllabi/[jobId]/parse", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 		mockGetParseJobRowForUser.mockResolvedValue(INTERNAL_JOB);
 		mockClaimParseJobForParsing.mockResolvedValue({
@@ -281,5 +283,38 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 		expect(body.job.extractedItems).toEqual(drafts);
 		expect(body.job).not.toHaveProperty("userId");
 		expect(body.job).not.toHaveProperty("r2ObjectKey");
+	});
+
+	it("returns 429 after 10 parse bursts and still checks 401 first", async () => {
+		mockGetParseJobRowForUser.mockResolvedValue(null);
+
+		for (let i = 0; i < 10; i += 1) {
+			const res = await POST(
+				new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
+					method: "POST",
+				}),
+				makeContext(JOB_ID),
+			);
+			expect(res.status).toBe(404);
+		}
+
+		const limited = await POST(
+			new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
+				method: "POST",
+			}),
+			makeContext(JOB_ID),
+		);
+		expect(limited.status).toBe(429);
+		expect(limited.headers.get("Cache-Control")).toBe("no-store");
+		expect(limited.headers.get("X-RateLimit-Limit")).toBe("10");
+
+		mockGetCurrentUser.mockRejectedValueOnce(new UnauthenticatedError());
+		const unauth = await POST(
+			new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
+				method: "POST",
+			}),
+			makeContext(JOB_ID),
+		);
+		expect(unauth.status).toBe(401);
 	});
 });

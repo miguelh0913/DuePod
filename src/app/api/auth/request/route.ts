@@ -8,8 +8,21 @@ import {
 	requestAuthSchema,
 } from "@/lib/auth/validation";
 import { internalErrorResponse, jsonNoStore } from "@/lib/http/responses";
+import {
+	enforceRateLimit,
+	getClientIp,
+	hashEmailForRateLimit,
+} from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+	const ipLimitResponse = await enforceRateLimit(
+		"authRequestIp",
+		getClientIp(request.headers),
+	);
+	if (ipLimitResponse) {
+		return ipLimitResponse;
+	}
+
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -28,8 +41,16 @@ export async function POST(request: NextRequest) {
 		);
 	}
 
+	const { email } = parsed.data;
+	const emailLimitResponse = await enforceRateLimit(
+		"authRequestEmail",
+		hashEmailForRateLimit(email),
+	);
+	if (emailLimitResponse) {
+		return emailLimitResponse;
+	}
+
 	try {
-		const { email } = parsed.data;
 		const code = generateOtpCode();
 		const codeHash = hashOtpCode(email, code);
 		const now = new Date();

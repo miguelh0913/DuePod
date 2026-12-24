@@ -24,6 +24,7 @@ vi.mock("@/lib/deadlines/repository", () => ({
 }));
 
 import { UnauthenticatedError } from "@/lib/auth/session";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 import { DELETE, PATCH } from "./route";
 
 const AUTH_USER = {
@@ -53,6 +54,7 @@ function makeContext(id: string) {
 describe("/api/deadlines/[id] route handlers", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 
@@ -249,6 +251,7 @@ describe("/api/deadlines/[id] route handlers", () => {
 		const response = await DELETE(request, makeContext(DEADLINE_ID));
 
 		expect(response.status).toBe(204);
+		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(await response.text()).toBe("");
 		expect(mockDeleteDeadline).toHaveBeenCalledWith(AUTH_USER.id, DEADLINE_ID);
 	});

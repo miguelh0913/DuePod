@@ -1,16 +1,32 @@
 import type { NextRequest } from "next/server";
 import { clearSessionCookie, getSessionCookieName } from "@/lib/auth/cookies";
 import { hashSessionToken } from "@/lib/auth/crypto";
-import { revokeSessionByTokenHash } from "@/lib/auth/repository";
+import {
+	getSessionUserByTokenHash,
+	revokeSessionByTokenHash,
+} from "@/lib/auth/repository";
 import { internalErrorResponse, jsonNoStore } from "@/lib/http/responses";
+import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
 	const rawToken = request.cookies.get(getSessionCookieName())?.value;
+	const tokenHash = rawToken ? hashSessionToken(rawToken) : null;
+	const now = new Date();
 
 	try {
-		if (rawToken) {
-			const tokenHash = hashSessionToken(rawToken);
-			await revokeSessionByTokenHash(tokenHash, new Date());
+		const sessionUser = tokenHash
+			? await getSessionUserByTokenHash(tokenHash, now)
+			: null;
+		const rateLimitKey = sessionUser
+			? `user:${sessionUser.id}`
+			: `ip:${getClientIp(request.headers)}`;
+		const rateLimitResponse = await enforceRateLimit("logout", rateLimitKey);
+		if (rateLimitResponse) {
+			return rateLimitResponse;
+		}
+
+		if (tokenHash) {
+			await revokeSessionByTokenHash(tokenHash, now);
 		}
 
 		const response = jsonNoStore({ ok: true }, { status: 200 });

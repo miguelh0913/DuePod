@@ -1,6 +1,11 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashSessionToken } from "@/lib/auth/crypto";
+import * as rateLimit from "@/lib/rate-limit";
+import {
+	resetInMemoryRateLimits,
+	resetUpstashRateLimitClients,
+} from "@/lib/rate-limit";
 
 const mockConsumeOtpToken = vi.fn();
 const mockFindOrCreateUserByEmail = vi.fn();
@@ -30,6 +35,8 @@ const SAMPLE_USER = {
 describe("POST /api/auth/verify", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
+		resetUpstashRateLimitClients();
 		mockConsumeOtpToken.mockResolvedValue(true);
 		mockFindOrCreateUserByEmail.mockResolvedValue(SAMPLE_USER);
 		mockCreateSession.mockResolvedValue(undefined);
@@ -112,22 +119,29 @@ describe("POST /api/auth/verify", () => {
 	it("uses __Host-duepod_session with Secure in production", async () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("AUTH_SECRET", "prod-secret-for-test-only-1234567890");
+		const rlSpy = vi
+			.spyOn(rateLimit, "enforceRateLimit")
+			.mockResolvedValue(null);
 
-		const request = new NextRequest("http://localhost:3000/api/auth/verify", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ email: "student@mit.edu", code: "042198" }),
-		});
-		const response = await POST(request);
+		try {
+			const request = new NextRequest("http://localhost:3000/api/auth/verify", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ email: "student@mit.edu", code: "042198" }),
+			});
+			const response = await POST(request);
 
-		expect(response.status).toBe(200);
-		expect(response.headers.get("Cache-Control")).toBe("no-store");
-		const setCookie = response.headers.get("Set-Cookie") ?? "";
-		expect(setCookie).toContain(`${PROD_SESSION_COOKIE_NAME}=`);
-		expect(setCookie).toContain("Secure");
-		expect(setCookie).toContain("HttpOnly");
-		expect(setCookie).toContain("Path=/");
-		expect(setCookie).not.toContain("Domain=");
+			expect(response.status).toBe(200);
+			expect(response.headers.get("Cache-Control")).toBe("no-store");
+			const setCookie = response.headers.get("Set-Cookie") ?? "";
+			expect(setCookie).toContain(`${PROD_SESSION_COOKIE_NAME}=`);
+			expect(setCookie).toContain("Secure");
+			expect(setCookie).toContain("HttpOnly");
+			expect(setCookie).toContain("Path=/");
+			expect(setCookie).not.toContain("Domain=");
+		} finally {
+			rlSpy.mockRestore();
+		}
 	});
 
 	it("returns generic 500 with no-store on unexpected DB failure", async () => {
@@ -148,5 +162,40 @@ describe("POST /api/auth/verify", () => {
 		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(body).toEqual({ error: "Internal server error." });
 		consoleSpy.mockRestore();
+	});
+
+	it("returns 429 with Retry-After when per-email verify limit (10/15m) is exceeded", async () => {
+		mockConsumeOtpToken.mockResolvedValue(false);
+
+		for (let i = 0; i < 10; i += 1) {
+			const res = await POST(
+				new NextRequest("http://localhost:3000/api/auth/verify", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						"x-real-ip": `203.0.113.${i + 1}`,
+					},
+					body: JSON.stringify({ email: "victim@mit.edu", code: "000000" }),
+				}),
+			);
+			expect(res.status).toBe(401);
+		}
+
+		const limited = await POST(
+			new NextRequest("http://localhost:3000/api/auth/verify", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"x-real-ip": "203.0.113.99",
+				},
+				body: JSON.stringify({ email: "victim@mit.edu", code: "000000" }),
+			}),
+		);
+		expect(limited.status).toBe(429);
+		expect(limited.headers.get("Cache-Control")).toBe("no-store");
+		expect(limited.headers.get("X-RateLimit-Limit")).toBe("10");
+		expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThanOrEqual(
+			1,
+		);
 	});
 });

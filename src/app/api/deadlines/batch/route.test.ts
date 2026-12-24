@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UnauthenticatedError } from "@/lib/auth/session";
 import { CourseNotFoundError } from "@/lib/deadlines/repository";
 import type { DeadlineDTO } from "@/lib/deadlines/validation";
+import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 
 const mockGetCurrentUser = vi.fn();
 const mockCreateDeadlinesBatch = vi.fn();
@@ -54,6 +55,7 @@ const SAMPLE_DEADLINE: DeadlineDTO = {
 describe("POST /api/deadlines/batch", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		resetInMemoryRateLimits();
 		mockGetCurrentUser.mockResolvedValue(AUTH_USER);
 	});
 

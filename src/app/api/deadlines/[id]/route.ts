@@ -14,8 +14,11 @@ import {
 } from "@/lib/deadlines/validation";
 import {
 	internalErrorResponse,
+	jsonNoStore,
+	NO_STORE_HEADERS,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 interface DeadlineRouteContext {
 	params: Promise<{ id: string }>;
@@ -30,15 +33,22 @@ export async function PATCH(
 		user = await getCurrentUser();
 	} catch (error) {
 		if (error instanceof UnauthenticatedError) {
-			return unauthorizedResponse();
+			return unauthorizedResponse("Unauthorized.", { noStore: true });
 		}
-		return internalErrorResponse("PATCH /api/deadlines/[id] auth", error);
+		return internalErrorResponse("PATCH /api/deadlines/[id] auth", error, {
+			noStore: true,
+		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;
 	const parsedParams = deadlineIdParamSchema.safeParse(rawParams);
 	if (!parsedParams.success) {
-		return Response.json(
+		return jsonNoStore(
 			{
 				error: "Invalid deadline id.",
 				issues: parsedParams.error.issues,
@@ -51,12 +61,12 @@ export async function PATCH(
 	try {
 		body = await request.json();
 	} catch {
-		return Response.json({ error: "Invalid JSON body." }, { status: 400 });
+		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
 	}
 
 	const parsedBody = updateDeadlineSchema.safeParse(body);
 	if (!parsedBody.success) {
-		return Response.json(
+		return jsonNoStore(
 			{
 				error: "Invalid deadline update payload.",
 				issues: parsedBody.error.issues,
@@ -73,12 +83,14 @@ export async function PATCH(
 		);
 
 		if (!deadline) {
-			return Response.json({ error: "Deadline not found." }, { status: 404 });
+			return jsonNoStore({ error: "Deadline not found." }, { status: 404 });
 		}
 
-		return Response.json({ deadline });
+		return jsonNoStore({ deadline });
 	} catch (error) {
-		return internalErrorResponse("PATCH /api/deadlines/[id]", error);
+		return internalErrorResponse("PATCH /api/deadlines/[id]", error, {
+			noStore: true,
+		});
 	}
 }
 
@@ -91,15 +103,22 @@ export async function DELETE(
 		user = await getCurrentUser();
 	} catch (error) {
 		if (error instanceof UnauthenticatedError) {
-			return unauthorizedResponse();
+			return unauthorizedResponse("Unauthorized.", { noStore: true });
 		}
-		return internalErrorResponse("DELETE /api/deadlines/[id] auth", error);
+		return internalErrorResponse("DELETE /api/deadlines/[id] auth", error, {
+			noStore: true,
+		});
+	}
+
+	const rateLimitResponse = await enforceRateLimit("userWrite", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;
 	const parsedParams = deadlineIdParamSchema.safeParse(rawParams);
 	if (!parsedParams.success) {
-		return Response.json(
+		return jsonNoStore(
 			{
 				error: "Invalid deadline id.",
 				issues: parsedParams.error.issues,
@@ -112,11 +131,13 @@ export async function DELETE(
 		const deleted = await deleteDeadline(user.id, parsedParams.data.id);
 
 		if (!deleted) {
-			return Response.json({ error: "Deadline not found." }, { status: 404 });
+			return jsonNoStore({ error: "Deadline not found." }, { status: 404 });
 		}
 
-		return new Response(null, { status: 204 });
+		return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
 	} catch (error) {
-		return internalErrorResponse("DELETE /api/deadlines/[id]", error);
+		return internalErrorResponse("DELETE /api/deadlines/[id]", error, {
+			noStore: true,
+		});
 	}
 }
