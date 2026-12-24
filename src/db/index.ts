@@ -24,7 +24,8 @@ export function getDb(): Database {
 		throw new Error("DATABASE_URL environment variable is required.");
 	}
 
-	const client = postgres(databaseUrl);
+	// Disable prepared statements for compatibility with PgBouncer/Supavisor transaction pooling and direct connections.
+	const client = postgres(databaseUrl, { prepare: false });
 	const db = drizzle(client, { schema });
 
 	if (isProd) {

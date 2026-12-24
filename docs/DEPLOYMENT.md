@@ -10,7 +10,7 @@ Set all variables in **Vercel Project Settings → Environment Variables** for *
 
 | Variable                   | Required in Prod | Notes                                                                                                                                                                         |
 | :------------------------- | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`             | Yes              | Managed Postgres connection string with `?sslmode=require` (see Section 2).                                                                                                   |
+| `DATABASE_URL`             | Yes              | Managed Postgres **pooled** connection string with `?sslmode=require` for Vercel runtime (use a **direct/unpooled** URL only for `pnpm db:migrate`; see Section 2).           |
 | `AUTH_SECRET`              | Yes              | Random HMAC secret (`openssl rand -hex 32`). Used to hash OTP codes.                                                                                                          |
 | `RESEND_API_KEY`           | Yes              | Resend API key with sending access.                                                                                                                                           |
 | `RESEND_FROM_EMAIL`        | Yes              | Verified sender address, e.g. `DuePod <noreply@yourdomain.com>`.                                                                                                              |
@@ -33,10 +33,9 @@ Set all variables in **Vercel Project Settings → Environment Variables** for *
 
 1. Provision a managed Postgres database (e.g., Neon, Supabase, or RDS) with TLS enforced.
 2. **Connection string & pooling guidance:**
-   - Always include `?sslmode=require` on `DATABASE_URL` (e.g., `postgres://user:pass@host/db?sslmode=require`).
-   - For **Vercel runtime** (serverless), prefer your provider's **pooled** connection URL to avoid exhausting connection limits during traffic spikes.
-   - If using **PgBouncer in transaction mode**, note that `postgres-js` prepared statements are incompatible with transaction pooling unless `{ prepare: false }` is configured in `src/db/index.ts` (or use a session-mode pooler).
-   - For **migrations**, always run against a **direct (non-pooled)** connection URL.
+   - Always include `?sslmode=require` on both Postgres URLs (e.g., `postgres://user:pass@host/db?sslmode=require`).
+   - **Vercel runtime (`DATABASE_URL`):** Use your provider's **pooled** connection URL (PgBouncer/Supavisor transaction mode or session mode) to avoid exhausting connection limits under serverless concurrency. `src/db/index.ts` configures `postgres(databaseUrl, { prepare: false })` so runtime queries work cleanly with both transaction-mode poolers and direct connections, and the syllabus quota check uses transaction-scoped `pg_advisory_xact_lock` inside `db.transaction(...)`.
+   - **Migrations (CLI only):** Always run `pnpm db:migrate` against your provider's **direct (unpooled)** connection URL so DDL migrations execute outside a transaction pooler.
 3. Run the committed migrations non-interactively (no prompts):
 
 ```bash
