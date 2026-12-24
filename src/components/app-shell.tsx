@@ -2,11 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
+import {
+	DEFAULT_THEME_CONFIG,
+	resolveThemeConfig,
+	type ThemeConfig,
+} from "@/lib/theme/presets";
 import { AuthPanel } from "./auth-panel";
 import { DeadlineTracker } from "./deadline-tracker";
 
 export function AppShell() {
 	const [user, setUser] = useState<AuthUserDTO | null>(null);
+	const [themeConfig, setThemeConfig] =
+		useState<ThemeConfig>(DEFAULT_THEME_CONFIG);
+	const [savingTheme, setSavingTheme] = useState(false);
+	const [themeError, setThemeError] = useState<string | null>(null);
 	const [checkingSession, setCheckingSession] = useState(true);
 	const [signingOut, setSigningOut] = useState(false);
 	const [authError, setAuthError] = useState<string | null>(null);
@@ -27,6 +36,7 @@ export function AppShell() {
 				throw new Error(data.error ?? "Failed to check session.");
 			}
 			setUser(data.user);
+			setThemeConfig(resolveThemeConfig(data.user.themeConfig));
 		} catch (err) {
 			setUser(null);
 			setAuthError(
@@ -41,11 +51,20 @@ export function AppShell() {
 		void checkSession();
 	}, [checkSession]);
 
-	async function handleSignOut() {
+	const handleUnauthenticated = useCallback(() => {
+		setUser(null);
+		setThemeError(null);
+	}, []);
+
+	const handleSignOut = useCallback(async () => {
 		setSigningOut(true);
 		setAuthError(null);
 		try {
 			const response = await fetch("/api/auth/logout", { method: "POST" });
+			if (response.status === 401) {
+				setUser(null);
+				return;
+			}
 			if (!response.ok) {
 				throw new Error("Failed to sign out.");
 			}
@@ -55,42 +74,105 @@ export function AppShell() {
 		} finally {
 			setSigningOut(false);
 		}
-	}
+	}, []);
 
-	if (checkingSession) {
-		return <p>Checking session...</p>;
-	}
-
-	if (!user) {
-		return (
-			<>
-				{authError ? <p role="alert">{authError}</p> : null}
-				<AuthPanel
-					onAuthenticated={(authenticatedUser) => {
-						setAuthError(null);
-						setUser(authenticatedUser);
-					}}
-				/>
-			</>
-		);
-	}
+	const handleThemeChange = useCallback(
+		async (next: ThemeConfig) => {
+			const previous = themeConfig;
+			setThemeError(null);
+			setThemeConfig(next);
+			setSavingTheme(true);
+			try {
+				const response = await fetch("/api/profile/theme", {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						preset: next.preset,
+						scanlines: next.scanlines,
+					}),
+				});
+				if (response.status === 401) {
+					setUser(null);
+					return;
+				}
+				const data = (await response.json()) as {
+					themeConfig?: ThemeConfig;
+					error?: string;
+				};
+				if (!response.ok || !data.themeConfig) {
+					throw new Error(data.error ?? "Failed to save theme.");
+				}
+				const saved = resolveThemeConfig(data.themeConfig);
+				setThemeConfig(saved);
+				setUser((current) =>
+					current ? { ...current, themeConfig: saved } : current,
+				);
+			} catch (err) {
+				setThemeConfig(previous);
+				setThemeError(
+					err instanceof Error ? err.message : "Failed to save theme.",
+				);
+			} finally {
+				setSavingTheme(false);
+			}
+		},
+		[themeConfig],
+	);
 
 	return (
-		<div>
-			<header>
-				<p>
-					Signed in as <strong>{user.username}</strong> ({user.email}){" "}
-					<button
-						type="button"
-						disabled={signingOut}
-						onClick={() => void handleSignOut()}
-					>
-						{signingOut ? "Signing out..." : "Sign out"}
-					</button>
-				</p>
-				{authError ? <p role="alert">{authError}</p> : null}
-			</header>
-			<DeadlineTracker onUnauthenticated={() => setUser(null)} />
+		<div
+			data-theme={themeConfig.preset}
+			data-scanlines={themeConfig.scanlines ? "true" : "false"}
+			className="duepod-surface flex-1 min-h-dvh flex flex-col"
+		>
+			{checkingSession ? (
+				<main className="flex-1 min-h-dvh flex items-center justify-center p-4">
+					<div className="duepod-chassis w-full max-w-sm rounded-3xl border-2 p-5">
+						<div className="duepod-lcd rounded-xl border-2 p-6 text-center font-mono">
+							<h1 className="text-lg font-bold tracking-widest uppercase text-[var(--dp-accent)]">
+								DuePod
+							</h1>
+							<p className="mt-3 text-xs text-[var(--dp-muted)] animate-pulse">
+								BOOTING FIRMWARE v1.0...
+							</p>
+							<p className="mt-1 text-xs text-[var(--dp-ink)]">
+								Checking session...
+							</p>
+						</div>
+					</div>
+				</main>
+			) : !user ? (
+				<main className="flex-1 min-h-dvh flex flex-col items-center justify-center p-4">
+					{authError ? (
+						<p
+							role="alert"
+							className="mb-3 w-full max-w-sm rounded-lg border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+						>
+							{authError}
+						</p>
+					) : null}
+					<AuthPanel
+						onAuthenticated={(authenticatedUser) => {
+							setAuthError(null);
+							setThemeError(null);
+							setUser(authenticatedUser);
+							setThemeConfig(resolveThemeConfig(authenticatedUser.themeConfig));
+						}}
+					/>
+				</main>
+			) : (
+				<DeadlineTracker
+					user={user}
+					themeConfig={themeConfig}
+					savingTheme={savingTheme}
+					themeError={themeError}
+					signingOut={signingOut}
+					authError={authError}
+					onThemeChange={handleThemeChange}
+					onSignOut={handleSignOut}
+					onUnauthenticated={handleUnauthenticated}
+				/>
+			)}
 		</div>
 	);
 }

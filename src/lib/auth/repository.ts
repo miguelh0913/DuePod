@@ -3,6 +3,11 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { type Database, getDb } from "@/db";
 import { authTokens, courses, sessions, users } from "@/db/schema";
+import {
+	DEFAULT_THEME_CONFIG,
+	resolveThemeConfig,
+	type ThemeConfig,
+} from "@/lib/theme/presets";
 import { hashesEqual } from "./crypto";
 import { type AuthUserDTO, MAX_OTP_ATTEMPTS } from "./validation";
 
@@ -148,13 +153,19 @@ export async function findOrCreateUserByEmail(
 			id: users.id,
 			email: users.email,
 			username: users.username,
+			themeConfig: users.themeConfig,
 		})
 		.from(users)
 		.where(eq(users.email, normalizedEmail))
 		.limit(1);
 
 	if (existing) {
-		return existing;
+		return {
+			id: existing.id,
+			email: existing.email,
+			username: existing.username,
+			themeConfig: resolveThemeConfig(existing.themeConfig),
+		};
 	}
 
 	for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -166,12 +177,13 @@ export async function findOrCreateUserByEmail(
 					.values({
 						email: normalizedEmail,
 						username,
-						themeConfig: { preset: "emo-dark" },
+						themeConfig: { ...DEFAULT_THEME_CONFIG },
 					})
 					.returning({
 						id: users.id,
 						email: users.email,
 						username: users.username,
+						themeConfig: users.themeConfig,
 					});
 
 				if (!inserted) {
@@ -183,7 +195,12 @@ export async function findOrCreateUserByEmail(
 					code: DEFAULT_COURSE_CODE,
 				});
 
-				return inserted;
+				return {
+					id: inserted.id,
+					email: inserted.email,
+					username: inserted.username,
+					themeConfig: resolveThemeConfig(inserted.themeConfig),
+				};
 			});
 
 			return createdOrExisting;
@@ -198,13 +215,19 @@ export async function findOrCreateUserByEmail(
 					id: users.id,
 					email: users.email,
 					username: users.username,
+					themeConfig: users.themeConfig,
 				})
 				.from(users)
 				.where(eq(users.email, normalizedEmail))
 				.limit(1);
 
 			if (concurrentUser) {
-				return concurrentUser;
+				return {
+					id: concurrentUser.id,
+					email: concurrentUser.email,
+					username: concurrentUser.username,
+					themeConfig: resolveThemeConfig(concurrentUser.themeConfig),
+				};
 			}
 		}
 	}
@@ -237,6 +260,7 @@ export async function getSessionUserByTokenHash(
 			id: users.id,
 			email: users.email,
 			username: users.username,
+			themeConfig: users.themeConfig,
 		})
 		.from(sessions)
 		.innerJoin(users, eq(sessions.userId, users.id))
@@ -249,7 +273,37 @@ export async function getSessionUserByTokenHash(
 		)
 		.limit(1);
 
-	return row ?? null;
+	if (!row) {
+		return null;
+	}
+
+	return {
+		id: row.id,
+		email: row.email,
+		username: row.username,
+		themeConfig: resolveThemeConfig(row.themeConfig),
+	};
+}
+
+export async function updateUserThemeConfig(
+	userId: string,
+	themeConfig: ThemeConfig,
+	db?: Database,
+): Promise<ThemeConfig | null> {
+	const client = db ?? getDb();
+	const normalized = resolveThemeConfig(themeConfig);
+
+	const [updated] = await client
+		.update(users)
+		.set({ themeConfig: normalized })
+		.where(eq(users.id, userId))
+		.returning({ themeConfig: users.themeConfig });
+
+	if (!updated) {
+		return null;
+	}
+
+	return resolveThemeConfig(updated.themeConfig);
 }
 
 export async function revokeSessionByTokenHash(

@@ -28,6 +28,7 @@ interface DraftRow {
 }
 
 interface SyllabusUploaderProps {
+	courses: CourseDTO[];
 	onBatchCreated: () => void;
 	onUnauthenticated?: () => void;
 }
@@ -42,10 +43,10 @@ function isoToDatetimeLocal(iso: string): string {
 }
 
 export function SyllabusUploader({
+	courses,
 	onBatchCreated,
 	onUnauthenticated,
 }: SyllabusUploaderProps) {
-	const [courses, setCourses] = useState<CourseDTO[]>([]);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const [jobStatus, setJobStatus] = useState<ParseJobStatus | null>(null);
 	const [jobId, setJobId] = useState<string | null>(null);
@@ -62,29 +63,23 @@ export function SyllabusUploader({
 		return `draft-${nextRowIdRef.current}`;
 	}, []);
 
-	const loadCourses = useCallback(async () => {
-		try {
-			const response = await fetch("/api/courses", { cache: "no-store" });
-			if (response.status === 401) {
-				onUnauthenticated?.();
-				return;
-			}
-			const data = (await response.json()) as {
-				courses?: CourseDTO[];
-				error?: string;
-			};
-			if (!response.ok) {
-				throw new Error(data.error ?? "Failed to load courses.");
-			}
-			setCourses(data.courses ?? []);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to load courses.");
-		}
-	}, [onUnauthenticated]);
-
+	// Keep draft rows aligned when courses are added/deleted in Courses Manager.
 	useEffect(() => {
-		void loadCourses();
-	}, [loadCourses]);
+		if (rows.length === 0) return;
+		const fallbackId = courses[0]?.id ?? "";
+		const validIds = new Set(courses.map((course) => course.id));
+		setRows((current) => {
+			let changed = false;
+			const updated = current.map((row) => {
+				if (row.courseId && validIds.has(row.courseId)) {
+					return row;
+				}
+				changed = true;
+				return { ...row, courseId: fallbackId };
+			});
+			return changed ? updated : current;
+		});
+	}, [courses, rows.length]);
 
 	function applyCompletedJob(job: ParseJobDTO) {
 		setJobStatus(job.status);
@@ -351,11 +346,31 @@ export function SyllabusUploader({
 	}
 
 	return (
-		<section aria-labelledby="syllabus-upload-heading">
-			<h2 id="syllabus-upload-heading">Import syllabus PDF</h2>
-			<form onSubmit={handleUpload}>
-				<div>
-					<label htmlFor="syllabus-pdf-input">Syllabus PDF (max 10 MB)</label>{" "}
+		<section aria-labelledby="syllabus-upload-heading" className="space-y-4">
+			<div className="border-b border-[var(--dp-chassis-edge)] pb-2">
+				<h2
+					id="syllabus-upload-heading"
+					className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+				>
+					Import Syllabus PDF
+				</h2>
+				<p className="font-mono text-[11px] text-[var(--dp-muted)]">
+					Upload a PDF (max 10 MB), review extracted items, then commit to your
+					semester.
+				</p>
+			</div>
+
+			<form
+				onSubmit={handleUpload}
+				className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] p-3 space-y-3"
+			>
+				<div className="space-y-1.5">
+					<label
+						htmlFor="syllabus-pdf-input"
+						className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+					>
+						Syllabus PDF (max 10 MB)
+					</label>
 					<input
 						ref={fileInputRef}
 						id="syllabus-pdf-input"
@@ -367,138 +382,185 @@ export function SyllabusUploader({
 							setSelectedFile(event.target.files?.[0] ?? null);
 							setError(null);
 						}}
-					/>{" "}
-					<button type="submit" disabled={uploading || !selectedFile}>
-						{uploading ? "Uploading & parsing..." : "Upload & parse"}
-					</button>
+						className="duepod-input w-full rounded px-2.5 py-2 font-mono text-xs file:mr-3 file:rounded file:border file:border-[var(--dp-accent)] file:bg-[var(--dp-accent-soft)] file:px-2.5 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:text-[var(--dp-accent)]"
+					/>
 				</div>
+				<button
+					type="submit"
+					disabled={uploading || !selectedFile}
+					className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+				>
+					{uploading ? "Uploading & parsing..." : "Upload & parse"}
+				</button>
 			</form>
 
 			{jobStatus ? (
-				<p>
-					Parse job status: <strong>{jobStatus}</strong>
-					{jobId ? <> (id: {jobId})</> : null}
+				<p className="rounded border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] px-3 py-2 font-mono text-xs text-[var(--dp-muted)]">
+					Parse job status:{" "}
+					<strong className="uppercase text-[var(--dp-accent-2)]">
+						{jobStatus}
+					</strong>
+					{jobId ? (
+						<span className="ml-1 text-[10px] break-all">(id: {jobId})</span>
+					) : null}
 				</p>
 			) : null}
 
-			{notice ? <output>{notice}</output> : null}
-			{error ? <p role="alert">{error}</p> : null}
+			{notice ? (
+				<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
+					{notice}
+				</output>
+			) : null}
+			{error ? (
+				<p
+					role="alert"
+					className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+				>
+					{error}
+				</p>
+			) : null}
 
 			{rows.length > 0 ? (
-				<div>
-					<h3>Review extracted deadlines</h3>
+				<div className="space-y-3 rounded-lg border border-[var(--dp-accent-2)]/60 bg-[var(--dp-panel)] p-3">
+					<h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--dp-accent-2)]">
+						Review extracted deadlines ({rows.length})
+					</h3>
 					{courses.length === 0 ? (
-						<p role="alert">
+						<p
+							role="alert"
+							className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+						>
 							No courses found for your account. Create a course before saving.
 						</p>
 					) : null}
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">Title</th>
-								<th scope="col">Course</th>
-								<th scope="col">Type</th>
-								<th scope="col">Due date</th>
-								<th scope="col">Weight (%)</th>
-								<th scope="col">Action</th>
-							</tr>
-						</thead>
-						<tbody>
-							{rows.map((row) => (
-								<tr key={row.rowId}>
-									<td>
-										<input
-											aria-label="Deadline title"
-											type="text"
-											required
-											maxLength={200}
-											value={row.title}
-											onChange={(event) =>
-												updateRow(row.rowId, "title", event.target.value)
-											}
-										/>
-									</td>
-									<td>
-										<select
-											aria-label="Course"
-											value={row.courseId}
-											onChange={(event) =>
-												updateRow(row.rowId, "courseId", event.target.value)
-											}
-										>
-											{courses.map((course) => (
-												<option key={course.id} value={course.id}>
-													{course.code}
-												</option>
-											))}
-										</select>
-									</td>
-									<td>
-										<select
-											aria-label="Deadline type"
-											value={row.type}
-											onChange={(event) =>
-												updateRow(
-													row.rowId,
-													"type",
-													event.target.value as DeadlineType,
-												)
-											}
-										>
-											{DEADLINE_TYPES.map((option) => (
-												<option key={option} value={option}>
-													{option}
-												</option>
-											))}
-										</select>
-									</td>
-									<td>
-										<input
-											aria-label="Due date"
-											type="datetime-local"
-											required
-											value={row.dueAtLocal}
-											onChange={(event) =>
-												updateRow(row.rowId, "dueAtLocal", event.target.value)
-											}
-										/>
-									</td>
-									<td>
-										<input
-											aria-label="Weight percentage"
-											type="number"
-											required
-											min={0}
-											max={100}
-											step="any"
-											value={row.weightPct}
-											onChange={(event) =>
-												updateRow(row.rowId, "weightPct", event.target.value)
-											}
-										/>
-									</td>
-									<td>
-										<button
-											type="button"
-											disabled={savingBatch}
-											onClick={() => removeRow(row.rowId)}
-										>
-											Remove
-										</button>
-									</td>
+					<div className="overflow-x-auto">
+						<table className="w-full min-w-[640px] border-collapse font-mono text-xs">
+							<thead>
+								<tr className="border-b border-[var(--dp-chassis-edge)] text-left text-[10px] uppercase tracking-wider text-[var(--dp-muted)]">
+									<th scope="col" className="pb-2 pr-2">
+										Title
+									</th>
+									<th scope="col" className="pb-2 pr-2">
+										Course
+									</th>
+									<th scope="col" className="pb-2 pr-2">
+										Type
+									</th>
+									<th scope="col" className="pb-2 pr-2">
+										Due date
+									</th>
+									<th scope="col" className="pb-2 pr-2">
+										Weight (%)
+									</th>
+									<th scope="col" className="pb-2">
+										Action
+									</th>
 								</tr>
-							))}
-						</tbody>
-					</table>
-					<p>
+							</thead>
+							<tbody className="divide-y divide-[var(--dp-chassis-edge)]/60">
+								{rows.map((row) => (
+									<tr key={row.rowId}>
+										<td className="py-2 pr-2">
+											<input
+												aria-label="Deadline title"
+												type="text"
+												required
+												maxLength={200}
+												value={row.title}
+												onChange={(event) =>
+													updateRow(row.rowId, "title", event.target.value)
+												}
+												className="duepod-input w-full rounded px-2 py-1 text-xs"
+											/>
+										</td>
+										<td className="py-2 pr-2">
+											<select
+												aria-label="Course"
+												value={row.courseId}
+												onChange={(event) =>
+													updateRow(row.rowId, "courseId", event.target.value)
+												}
+												className="duepod-input w-full rounded px-2 py-1 text-xs"
+											>
+												{courses.map((course) => (
+													<option key={course.id} value={course.id}>
+														{course.code}
+													</option>
+												))}
+											</select>
+										</td>
+										<td className="py-2 pr-2">
+											<select
+												aria-label="Deadline type"
+												value={row.type}
+												onChange={(event) =>
+													updateRow(
+														row.rowId,
+														"type",
+														event.target.value as DeadlineType,
+													)
+												}
+												className="duepod-input w-full rounded px-2 py-1 text-xs"
+											>
+												{DEADLINE_TYPES.map((option) => (
+													<option key={option} value={option}>
+														{option}
+													</option>
+												))}
+											</select>
+										</td>
+										<td className="py-2 pr-2">
+											<input
+												aria-label="Due date"
+												type="datetime-local"
+												required
+												value={row.dueAtLocal}
+												onChange={(event) =>
+													updateRow(row.rowId, "dueAtLocal", event.target.value)
+												}
+												className="duepod-input w-full rounded px-2 py-1 text-xs"
+											/>
+										</td>
+										<td className="py-2 pr-2">
+											<input
+												aria-label="Weight percentage"
+												type="number"
+												required
+												min={0}
+												max={100}
+												step="any"
+												value={row.weightPct}
+												onChange={(event) =>
+													updateRow(row.rowId, "weightPct", event.target.value)
+												}
+												className="duepod-input w-20 rounded px-2 py-1 text-xs"
+											/>
+										</td>
+										<td className="py-2">
+											<button
+												type="button"
+												disabled={savingBatch}
+												onClick={() => removeRow(row.rowId)}
+												className="duepod-focus rounded border border-[var(--dp-danger)]/60 bg-[var(--dp-danger-soft)] px-2 py-1 text-[10px] uppercase tracking-wider text-[var(--dp-danger)] disabled:opacity-50"
+											>
+												Remove
+											</button>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+					<div>
 						<button
 							type="button"
 							disabled={savingBatch || courses.length === 0}
 							onClick={() => void handleConfirmBatch()}
+							className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 						>
 							{savingBatch ? "Saving..." : "Confirm & save deadlines"}
 						</button>
-					</p>
+					</div>
 				</div>
 			) : null}
 		</section>

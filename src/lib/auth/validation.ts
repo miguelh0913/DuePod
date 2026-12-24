@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ThemeConfig } from "@/lib/theme/presets";
 
 export const OTP_LENGTH = 6;
 export const OTP_TTL_MINUTES = 10;
@@ -45,4 +46,5 @@ export interface AuthUserDTO {
 	id: string;
 	email: string;
 	username: string;
+	themeConfig: ThemeConfig;
 }

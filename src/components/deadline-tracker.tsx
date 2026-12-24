@@ -1,307 +1,519 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import type { DeadlineDTO, DeadlineType } from "@/lib/deadlines/validation";
-import type { MoodLabel } from "@/lib/mood/engine";
+import { useCallback, useEffect, useRef } from "react";
+import type { AuthUserDTO } from "@/lib/auth/validation";
+import { THEME_PRESETS, type ThemeConfig } from "@/lib/theme/presets";
+import { type DuePodView, nextView, wrapIndex } from "@/lib/ui/duepod-view";
+import { ClickWheel } from "./click-wheel";
+import { CoursesPanel } from "./courses-panel";
+import { HallOfFameView } from "./hall-of-fame-view";
 import { SyllabusUploader } from "./syllabus-uploader";
-
-const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
+import { useDuePodData } from "./use-duepod-data";
+import { WallOfShameView } from "./wall-of-shame-view";
 
 interface DeadlineTrackerProps {
+	user: AuthUserDTO;
+	themeConfig: ThemeConfig;
+	savingTheme: boolean;
+	themeError: string | null;
+	signingOut: boolean;
+	authError: string | null;
+	onThemeChange: (next: ThemeConfig) => Promise<void>;
+	onSignOut: () => Promise<void>;
 	onUnauthenticated?: () => void;
 }
 
-export function DeadlineTracker({ onUnauthenticated }: DeadlineTrackerProps) {
-	const [deadlines, setDeadlines] = useState<DeadlineDTO[]>([]);
-	const [mood, setMood] = useState<MoodLabel>("Chill");
-	const [stressPct, setStressPct] = useState(0);
-	const [loading, setLoading] = useState(true);
-	const [submitting, setSubmitting] = useState(false);
-	const [busyId, setBusyId] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+const VIEW_META: Record<DuePodView, { label: string; shortLabel: string }> = {
+	shame: { label: "Wall of Shame", shortLabel: "Shame" },
+	fame: { label: "Hall of Fame", shortLabel: "Fame" },
+	courses: { label: "Courses", shortLabel: "Classes" },
+	syllabus: { label: "Syllabus PDF", shortLabel: "PDF" },
+};
 
-	const [title, setTitle] = useState("");
-	const [type, setType] = useState<DeadlineType>("exam");
-	const [dueAtLocal, setDueAtLocal] = useState("");
-	const [weightPct, setWeightPct] = useState("10");
+function isEditableTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) {
+		return false;
+	}
+	const tag = target.tagName.toLowerCase();
+	if (
+		tag === "input" ||
+		tag === "select" ||
+		tag === "textarea" ||
+		tag === "button" ||
+		tag === "a"
+	) {
+		return true;
+	}
+	return target.isContentEditable;
+}
 
-	const loadDeadlines = useCallback(async () => {
-		try {
-			setError(null);
-			const response = await fetch("/api/deadlines", { cache: "no-store" });
-			if (response.status === 401) {
-				onUnauthenticated?.();
+export function DeadlineTracker({
+	user,
+	themeConfig,
+	savingTheme,
+	themeError,
+	signingOut,
+	authError,
+	onThemeChange,
+	onSignOut,
+	onUnauthenticated,
+}: DeadlineTrackerProps) {
+	const data = useDuePodData({ onUnauthenticated });
+	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+
+	const registerItemRef = useCallback(
+		(id: string, element: HTMLLIElement | null) => {
+			if (element) {
+				itemRefs.current.set(id, element);
+			} else {
+				itemRefs.current.delete(id);
+			}
+		},
+		[],
+	);
+
+	const stepSelection = useCallback(
+		(delta: number) => {
+			if (data.activeView !== "shame" && data.activeView !== "fame") {
+				data.setActiveView((current) => nextView(current, delta >= 0 ? 1 : -1));
 				return;
 			}
-			const data = (await response.json()) as {
-				deadlines?: DeadlineDTO[];
-				mood?: MoodLabel;
-				stressPct?: number;
-				error?: string;
-			};
-
-			if (!response.ok) {
-				throw new Error(data.error ?? "Failed to load deadlines.");
-			}
-
-			setDeadlines(data.deadlines ?? []);
-			setMood(data.mood ?? "Chill");
-			setStressPct(data.stressPct ?? 0);
-		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to load deadlines.",
+			const list = data.activeList;
+			if (list.length === 0) return;
+			const currentIdx = list.findIndex(
+				(item) => item.id === data.selectedDeadlineId,
 			);
-		} finally {
-			setLoading(false);
+			const nextIdx = wrapIndex(
+				currentIdx === -1 ? 0 : currentIdx,
+				delta,
+				list.length,
+			);
+			const nextItem = list[nextIdx];
+			if (!nextItem) return;
+			data.setSelectedDeadlineId(nextItem.id);
+			itemRefs.current.get(nextItem.id)?.scrollIntoView({ block: "nearest" });
+		},
+		[data],
+	);
+
+	const handleSelectAction = useCallback(() => {
+		if (data.activeView !== "shame" && data.activeView !== "fame") {
+			data.setActiveView("shame");
+			return;
 		}
-	}, [onUnauthenticated]);
+		const activeItem = data.activeList.find(
+			(item) => item.id === data.selectedDeadlineId,
+		);
+		if (!activeItem) return;
+		void data.toggleDeadlineStatus(activeItem);
+	}, [data]);
+
+	const handleBottomWheelAction = useCallback(() => {
+		if (data.activeView === "shame") {
+			data.setActiveView("fame");
+		} else {
+			data.setActiveView("shame");
+		}
+	}, [data]);
 
 	useEffect(() => {
-		void loadDeadlines();
-	}, [loadDeadlines]);
-
-	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setError(null);
-
-		const parsedDate = new Date(dueAtLocal);
-		if (!dueAtLocal || Number.isNaN(parsedDate.getTime())) {
-			setError("Please enter a valid due date and time.");
-			return;
-		}
-
-		const parsedWeight = Number(weightPct);
-		if (
-			!Number.isFinite(parsedWeight) ||
-			parsedWeight < 0 ||
-			parsedWeight > 100
-		) {
-			setError("Weight must be a number between 0 and 100.");
-			return;
-		}
-
-		setSubmitting(true);
-		try {
-			const response = await fetch("/api/deadlines", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					title,
-					type,
-					dueAt: parsedDate.toISOString(),
-					weightPct: parsedWeight,
-				}),
-			});
-			if (response.status === 401) {
-				onUnauthenticated?.();
+		function handleKeyDown(event: KeyboardEvent) {
+			if (
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey ||
+				isEditableTarget(event.target)
+			) {
 				return;
 			}
-
-			const data = (await response.json()) as { error?: string };
-			if (!response.ok) {
-				throw new Error(data.error ?? "Failed to create deadline.");
-			}
-
-			setTitle("");
-			setType("exam");
-			setDueAtLocal("");
-			setWeightPct("10");
-			await loadDeadlines();
-		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to create deadline.",
-			);
-		} finally {
-			setSubmitting(false);
-		}
-	}
-
-	async function handleToggleStatus(deadline: DeadlineDTO) {
-		const nextStatus = deadline.status === "upcoming" ? "survived" : "upcoming";
-		setError(null);
-		setBusyId(deadline.id);
-
-		try {
-			const response = await fetch(`/api/deadlines/${deadline.id}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ status: nextStatus }),
-			});
-			if (response.status === 401) {
-				onUnauthenticated?.();
-				return;
-			}
-			const data = (await response.json()) as { error?: string };
-			if (!response.ok) {
-				throw new Error(data.error ?? "Failed to update deadline.");
-			}
-
-			await loadDeadlines();
-		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to update deadline.",
-			);
-		} finally {
-			setBusyId(null);
-		}
-	}
-
-	async function handleDelete(deadlineId: string) {
-		setError(null);
-		setBusyId(deadlineId);
-
-		try {
-			const response = await fetch(`/api/deadlines/${deadlineId}`, {
-				method: "DELETE",
-			});
-			if (response.status === 401) {
-				onUnauthenticated?.();
-				return;
-			}
-			if (!response.ok) {
-				let message = "Failed to delete deadline.";
-				try {
-					const data = (await response.json()) as { error?: string };
-					if (data.error) {
-						message = data.error;
-					}
-				} catch {
-					// Ignore non-JSON error bodies.
+			if (event.key === "j" || event.key === "ArrowDown") {
+				event.preventDefault();
+				stepSelection(1);
+			} else if (event.key === "k" || event.key === "ArrowUp") {
+				event.preventDefault();
+				stepSelection(-1);
+			} else if (event.key === "Enter") {
+				if (data.activeView === "shame" || data.activeView === "fame") {
+					event.preventDefault();
+					handleSelectAction();
 				}
-				throw new Error(message);
 			}
-
-			await loadDeadlines();
-		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to delete deadline.",
-			);
-		} finally {
-			setBusyId(null);
 		}
-	}
+
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [data.activeView, handleSelectAction, stepSelection]);
+
+	const selectedItem = data.activeList.find(
+		(item) => item.id === data.selectedDeadlineId,
+	);
+	const isDeadlineView =
+		data.activeView === "shame" || data.activeView === "fame";
+	const wheelSelectLabel =
+		data.activeView === "shame"
+			? selectedItem
+				? `Mark ${selectedItem.title} survived`
+				: "Select deadline"
+			: data.activeView === "fame"
+				? selectedItem
+					? `Restore ${selectedItem.title} to upcoming`
+					: "Select survived deadline"
+				: "Switch to Wall of Shame";
+	const wheelBottomLabel = data.activeView === "shame" ? "FAME" : "SHAME";
+
+	const viewCounts: Record<DuePodView, number> = {
+		shame: data.totalUpcomingCount,
+		fame: data.totalSurvivedCount,
+		courses: data.courses.length,
+		syllabus: 0,
+	};
 
 	return (
-		<div>
-			<section aria-labelledby="new-deadline-heading">
-				<h2 id="new-deadline-heading">Add deadline</h2>
-				<form onSubmit={handleSubmit}>
-					<div>
-						<label htmlFor="deadline-title">Title</label>
-						<input
-							id="deadline-title"
-							name="title"
-							type="text"
-							required
-							maxLength={200}
-							value={title}
-							onChange={(event) => setTitle(event.target.value)}
-						/>
-					</div>
+		<div className="mx-auto flex h-dvh w-full max-w-6xl flex-col overflow-hidden p-2 sm:p-3 md:h-auto md:min-h-dvh md:overflow-visible md:p-6">
+			<h1 className="sr-only">DuePod</h1>
+			<div className="duepod-chassis flex min-h-0 flex-1 flex-col rounded-[2rem] border-2 p-2.5 sm:p-3 md:grid md:grid-cols-[270px_minmax(0,1fr)] md:gap-4 md:rounded-2xl md:p-4">
+				{/* Desktop Sidebar */}
+				<aside className="hidden md:flex md:flex-col md:justify-between md:gap-4 md:rounded-xl md:border md:border-[var(--dp-chassis-edge)] md:bg-[var(--dp-panel)] md:p-4">
+					<div className="space-y-4">
+						<div className="border-b border-[var(--dp-chassis-edge)] pb-3">
+							<p
+								aria-hidden="true"
+								className="font-mono text-2xl font-extrabold tracking-tight text-[var(--dp-ink)]"
+							>
+								Due<span className="text-[var(--dp-accent)]">Pod</span>
+							</p>
+							<p className="mt-1 font-mono text-xs font-bold text-[var(--dp-accent-2)] break-all">
+								{user.username}
+							</p>
+							<p className="font-mono text-[10px] text-[var(--dp-muted)] break-all">
+								{user.email}
+							</p>
+						</div>
 
-					<div>
-						<label htmlFor="deadline-type">Type</label>
-						<select
-							id="deadline-type"
-							name="type"
-							value={type}
-							onChange={(event) => setType(event.target.value as DeadlineType)}
-						>
-							{DEADLINE_TYPES.map((option) => (
-								<option key={option} value={option}>
-									{option}
-								</option>
-							))}
-						</select>
-					</div>
+						<div className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-lcd-bg)] p-3 space-y-2">
+							<div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+								<span className="text-[var(--dp-muted)]">Mood</span>
+								<span
+									className={
+										data.mood === "Full Panic!!"
+											? "font-bold text-[var(--dp-danger)]"
+											: data.mood === "Sweating"
+												? "font-bold text-[var(--dp-warn)]"
+												: "font-bold text-[var(--dp-ok)]"
+									}
+								>
+									{data.mood} ({data.stressPct}%)
+								</span>
+							</div>
+							<progress
+								className="duepod-battery"
+								data-mood={data.mood}
+								max={100}
+								value={data.stressPct}
+								aria-label={`Sidebar stress level ${data.stressPct} percent`}
+							/>
+						</div>
 
-					<div>
-						<label htmlFor="deadline-due-at">Due date</label>
-						<input
-							id="deadline-due-at"
-							name="dueAt"
-							type="datetime-local"
-							required
-							value={dueAtLocal}
-							onChange={(event) => setDueAtLocal(event.target.value)}
-						/>
-					</div>
+						<nav aria-label="DuePod views" className="space-y-1.5">
+							{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
+								const active = data.activeView === viewKey;
+								const count = viewCounts[viewKey];
+								return (
+									<button
+										key={viewKey}
+										type="button"
+										aria-current={active ? "page" : undefined}
+										onClick={() => data.setActiveView(viewKey)}
+										className={`duepod-focus flex w-full items-center justify-between rounded-md border px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider transition ${
+											active
+												? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
+												: "border-transparent bg-transparent text-[var(--dp-ink)] hover:border-[var(--dp-chassis-edge)] hover:bg-[var(--dp-lcd-bg)]"
+										}`}
+									>
+										<span>{VIEW_META[viewKey].label}</span>
+										{viewKey !== "syllabus" ? (
+											<span className="rounded bg-[var(--dp-lcd-bg)] px-1.5 py-0.5 text-[10px] text-[var(--dp-muted)]">
+												{count}
+											</span>
+										) : null}
+									</button>
+								);
+							})}
+						</nav>
 
-					<div>
-						<label htmlFor="deadline-weight">Weight (%)</label>
-						<input
-							id="deadline-weight"
-							name="weightPct"
-							type="number"
-							required
-							min={0}
-							max={100}
-							step="any"
-							value={weightPct}
-							onChange={(event) => setWeightPct(event.target.value)}
-						/>
-					</div>
-
-					<button type="submit" disabled={submitting}>
-						{submitting ? "Saving..." : "Create deadline"}
-					</button>
-				</form>
-			</section>
-
-			<SyllabusUploader
-				onBatchCreated={() => void loadDeadlines()}
-				onUnauthenticated={onUnauthenticated}
-			/>
-
-			{error ? <p role="alert">{error}</p> : null}
-
-			<section aria-labelledby="deadlines-heading">
-				<h2 id="deadlines-heading">Deadlines</h2>
-				{loading ? (
-					<p>Loading deadlines...</p>
-				) : (
-					<>
-						<p>
-							Mood: <strong>{mood}</strong> ({stressPct}% stress)
-						</p>
-						{deadlines.length === 0 ? (
-							<p>No deadlines yet.</p>
-						) : (
-							<ul>
-								{deadlines.map((deadline) => {
-									const isBusy = busyId === deadline.id;
+						<div className="space-y-2 border-t border-[var(--dp-chassis-edge)] pt-3">
+							<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-muted)]">
+								Skin Preset
+							</p>
+							<div className="grid grid-cols-3 gap-1.5">
+								{THEME_PRESETS.map((preset) => {
+									const isActive = themeConfig.preset === preset.id;
 									return (
-										<li key={deadline.id}>
-											<strong>{deadline.title}</strong> ({deadline.courseCode} ·{" "}
-											{deadline.type}) — due{" "}
-											<time dateTime={deadline.dueAt}>
-												{new Date(deadline.dueAt).toLocaleString()}
-											</time>{" "}
-											· {deadline.weightPct}% · {deadline.status}{" "}
-											<button
-												type="button"
-												disabled={isBusy}
-												onClick={() => void handleToggleStatus(deadline)}
-											>
-												{deadline.status === "upcoming"
-													? "Mark survived"
-													: "Mark upcoming"}
-											</button>{" "}
-											<button
-												type="button"
-												disabled={isBusy}
-												onClick={() => void handleDelete(deadline.id)}
-											>
-												Delete
-											</button>
-										</li>
+										<button
+											key={preset.id}
+											type="button"
+											disabled={savingTheme}
+											aria-pressed={isActive}
+											aria-label={`Use ${preset.label} theme`}
+											onClick={() =>
+												void onThemeChange({
+													preset: preset.id,
+													scanlines: themeConfig.scanlines,
+												})
+											}
+											className={`duepod-focus flex flex-col items-center gap-1 rounded border px-1.5 py-1.5 font-mono text-[9px] font-bold uppercase transition disabled:opacity-50 ${
+												isActive
+													? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-ink)]"
+													: "border-[var(--dp-chassis-edge)] text-[var(--dp-muted)] hover:border-[var(--dp-ink)]"
+											}`}
+										>
+											<span
+												aria-hidden="true"
+												data-swatch={preset.id}
+												className="duepod-swatch h-3 w-full rounded-xs"
+											/>
+											<span>{preset.shortLabel}</span>
+										</button>
 									);
 								})}
-							</ul>
-						)}
-					</>
-				)}
-			</section>
+							</div>
+							<label className="flex cursor-pointer items-center justify-between font-mono text-[11px] text-[var(--dp-muted)]">
+								<span>LCD scanlines</span>
+								<input
+									type="checkbox"
+									disabled={savingTheme}
+									checked={themeConfig.scanlines}
+									onChange={(event) =>
+										void onThemeChange({
+											preset: themeConfig.preset,
+											scanlines: event.target.checked,
+										})
+									}
+									className="accent-[var(--dp-accent)]"
+								/>
+							</label>
+							{themeError ? (
+								<p
+									role="alert"
+									className="font-mono text-[10px] text-[var(--dp-danger)]"
+								>
+									{themeError}
+								</p>
+							) : null}
+						</div>
+					</div>
+
+					<div className="space-y-3 border-t border-[var(--dp-chassis-edge)] pt-3">
+						<p className="font-mono text-[10px] text-[var(--dp-muted)]">
+							Keys: <kbd className="text-[var(--dp-ink)]">j</kbd>/
+							<kbd className="text-[var(--dp-ink)]">k</kbd> move &middot;{" "}
+							<kbd className="text-[var(--dp-ink)]">Enter</kbd> survive
+						</p>
+						{authError ? (
+							<p
+								role="alert"
+								className="font-mono text-[10px] text-[var(--dp-danger)]"
+							>
+								{authError}
+							</p>
+						) : null}
+						<button
+							type="button"
+							disabled={signingOut}
+							onClick={() => void onSignOut()}
+							className="duepod-btn-ghost duepod-focus w-full rounded px-3 py-1.5 font-mono text-xs uppercase tracking-wider disabled:opacity-50"
+						>
+							{signingOut ? "Signing out..." : "Sign out"}
+						</button>
+					</div>
+				</aside>
+
+				{/* Mobile Compact Top Status Bar */}
+				<header className="shrink-0 space-y-2 pb-2 md:hidden">
+					<div className="flex items-center justify-between gap-2 px-1">
+						<div className="flex min-w-0 items-center gap-2">
+							<span className="font-mono text-sm font-extrabold tracking-tight text-[var(--dp-ink)]">
+								Due<span className="text-[var(--dp-accent)]">Pod</span>
+							</span>
+							<span className="truncate font-mono text-[10px] text-[var(--dp-accent-2)]">
+								{user.username}
+							</span>
+						</div>
+
+						<div className="flex shrink-0 items-center gap-1.5">
+							<div className="flex items-center gap-1">
+								{THEME_PRESETS.map((preset) => (
+									<button
+										key={preset.id}
+										type="button"
+										disabled={savingTheme}
+										aria-pressed={themeConfig.preset === preset.id}
+										aria-label={`Switch to ${preset.label} theme`}
+										onClick={() =>
+											void onThemeChange({
+												preset: preset.id,
+												scanlines: themeConfig.scanlines,
+											})
+										}
+										className={`duepod-focus h-5 w-5 rounded-full border p-0.5 ${
+											themeConfig.preset === preset.id
+												? "border-[var(--dp-ink)]"
+												: "border-[var(--dp-chassis-edge)] opacity-70"
+										}`}
+									>
+										<span
+											aria-hidden="true"
+											data-swatch={preset.id}
+											className="duepod-swatch block h-full w-full rounded-full"
+										/>
+									</button>
+								))}
+							</div>
+							<button
+								type="button"
+								disabled={signingOut}
+								onClick={() => void onSignOut()}
+								className="duepod-btn-ghost duepod-focus rounded px-2 py-0.5 font-mono text-[10px] uppercase"
+							>
+								Out
+							</button>
+						</div>
+					</div>
+
+					<nav
+						aria-label="Mobile views"
+						className="grid grid-cols-4 gap-1 px-0.5"
+					>
+						{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
+							const active = data.activeView === viewKey;
+							return (
+								<button
+									key={viewKey}
+									type="button"
+									aria-current={active ? "page" : undefined}
+									onClick={() => data.setActiveView(viewKey)}
+									className={`duepod-focus rounded border py-1 font-mono text-[10px] font-bold uppercase tracking-wider ${
+										active
+											? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
+											: "border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] text-[var(--dp-muted)]"
+									}`}
+								>
+									{VIEW_META[viewKey].shortLabel}
+								</button>
+							);
+						})}
+					</nav>
+				</header>
+
+				{/* Shared Recessed LCD Viewport */}
+				<main className="duepod-lcd flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl border-2 p-3 sm:p-4 md:min-h-[600px] md:overflow-visible md:p-5">
+					<div className="relative z-20 space-y-4">
+						{authError ? (
+							<p
+								role="alert"
+								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)] md:hidden"
+							>
+								{authError}
+							</p>
+						) : null}
+						{themeError ? (
+							<p
+								role="alert"
+								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)] md:hidden"
+							>
+								{themeError}
+							</p>
+						) : null}
+						{data.error ? (
+							<p
+								role="alert"
+								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+							>
+								{data.error}
+							</p>
+						) : null}
+						{data.notice ? (
+							<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
+								{data.notice}
+							</output>
+						) : null}
+
+						{data.activeView === "shame" ? (
+							<WallOfShameView
+								items={data.partitioned.shame}
+								courses={data.courses}
+								courseFilter={data.courseFilter}
+								onCourseFilterChange={data.setCourseFilter}
+								overdueCount={data.partitioned.overdueCount}
+								mood={data.mood}
+								stressPct={data.stressPct}
+								loading={data.loadingDeadlines}
+								submitting={data.submittingDeadline}
+								busyDeadlineId={data.busyDeadlineId}
+								selectedDeadlineId={data.selectedDeadlineId}
+								onSelectDeadline={data.setSelectedDeadlineId}
+								onCreateDeadline={data.createDeadline}
+								onToggleStatus={data.toggleDeadlineStatus}
+								onDeleteDeadline={data.deleteDeadline}
+								registerItemRef={registerItemRef}
+							/>
+						) : null}
+
+						{data.activeView === "fame" ? (
+							<HallOfFameView
+								items={data.partitioned.fame}
+								stats={data.partitioned.fameStats}
+								courses={data.courses}
+								courseFilter={data.courseFilter}
+								onCourseFilterChange={data.setCourseFilter}
+								loading={data.loadingDeadlines}
+								busyDeadlineId={data.busyDeadlineId}
+								selectedDeadlineId={data.selectedDeadlineId}
+								onSelectDeadline={data.setSelectedDeadlineId}
+								onToggleStatus={data.toggleDeadlineStatus}
+								onDeleteDeadline={data.deleteDeadline}
+								registerItemRef={registerItemRef}
+							/>
+						) : null}
+
+						{data.activeView === "courses" ? (
+							<CoursesPanel
+								courses={data.courses}
+								loading={data.loadingCourses}
+								creating={data.creatingCourse}
+								busyCourseId={data.busyCourseId}
+								onCreateCourse={data.createCourse}
+								onUpdateCourse={data.updateCourse}
+								onDeleteCourse={data.deleteCourse}
+							/>
+						) : null}
+
+						{data.activeView === "syllabus" ? (
+							<SyllabusUploader
+								courses={data.courses}
+								onBatchCreated={() => {
+									void data.loadDeadlines();
+									data.setActiveView("shame");
+								}}
+								onUnauthenticated={onUnauthenticated}
+							/>
+						) : null}
+					</div>
+				</main>
+
+				{/* Mobile Tactile Click-Wheel */}
+				<ClickWheel
+					onMenu={() => data.setActiveView((current) => nextView(current, 1))}
+					onPrev={() => stepSelection(-1)}
+					onNext={() => stepSelection(1)}
+					onSelect={handleSelectAction}
+					onSurviveOrSwitch={handleBottomWheelAction}
+					onStep={stepSelection}
+					bottomLabel={wheelBottomLabel}
+					selectLabel={wheelSelectLabel}
+					disabled={isDeadlineView && !selectedItem}
+				/>
+			</div>
 		</div>
 	);
 }

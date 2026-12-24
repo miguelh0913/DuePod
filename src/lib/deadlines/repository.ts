@@ -5,9 +5,11 @@ import { courses, deadlines } from "@/db/schema";
 import type {
 	BatchDeadlineItemInput,
 	CourseDTO,
+	CreateCourseInput,
 	CreateDeadlineInput,
 	DeadlineDTO,
 	DeadlineStatus,
+	UpdateCourseInput,
 } from "./validation";
 
 export class CourseNotFoundError extends Error {
@@ -18,6 +20,18 @@ export class CourseNotFoundError extends Error {
 				: "No course found for this user. Run `pnpm db:seed` first.",
 		);
 		this.name = "CourseNotFoundError";
+	}
+}
+
+export type CourseDeleteConflictReason = "has_deadlines" | "last_course";
+
+export class CourseDeleteConflictError extends Error {
+	readonly reason: CourseDeleteConflictReason;
+
+	constructor(reason: CourseDeleteConflictReason, message: string) {
+		super(message);
+		this.name = "CourseDeleteConflictError";
+		this.reason = reason;
 	}
 }
 
@@ -183,6 +197,119 @@ export async function listCoursesForUser(
 		.from(courses)
 		.where(eq(courses.userId, userId))
 		.orderBy(asc(courses.code));
+}
+
+export async function createCourse(
+	userId: string,
+	input: CreateCourseInput,
+	db?: Database,
+): Promise<CourseDTO> {
+	const client = db ?? getDb();
+	const [inserted] = await client
+		.insert(courses)
+		.values({
+			userId,
+			code: input.code,
+			professor: input.professor ?? null,
+			term: input.term ?? null,
+		})
+		.returning({
+			id: courses.id,
+			code: courses.code,
+			professor: courses.professor,
+			term: courses.term,
+		});
+
+	if (!inserted) {
+		throw new Error("Failed to create course.");
+	}
+
+	return inserted;
+}
+
+export async function updateCourse(
+	userId: string,
+	id: string,
+	input: UpdateCourseInput,
+	db?: Database,
+): Promise<CourseDTO | null> {
+	const client = db ?? getDb();
+	const updates: Partial<{
+		code: string;
+		professor: string | null;
+		term: string | null;
+	}> = {};
+
+	if (input.code !== undefined) {
+		updates.code = input.code;
+	}
+	if (input.professor !== undefined) {
+		updates.professor = input.professor;
+	}
+	if (input.term !== undefined) {
+		updates.term = input.term;
+	}
+
+	const [updated] = await client
+		.update(courses)
+		.set(updates)
+		.where(and(eq(courses.id, id), eq(courses.userId, userId)))
+		.returning({
+			id: courses.id,
+			code: courses.code,
+			professor: courses.professor,
+			term: courses.term,
+		});
+
+	return updated ?? null;
+}
+
+export async function deleteCourse(
+	userId: string,
+	id: string,
+	db?: Database,
+): Promise<boolean> {
+	const client = db ?? getDb();
+
+	return client.transaction(async (tx) => {
+		const ownedCourses = await tx
+			.select({ id: courses.id })
+			.from(courses)
+			.where(eq(courses.userId, userId))
+			.orderBy(asc(courses.id))
+			.for("update");
+
+		if (!ownedCourses.some((course) => course.id === id)) {
+			return false;
+		}
+
+		if (ownedCourses.length <= 1) {
+			throw new CourseDeleteConflictError(
+				"last_course",
+				"Cannot delete your only course.",
+			);
+		}
+
+		const [linkedDeadline] = await tx
+			.select({ id: deadlines.id })
+			.from(deadlines)
+			.where(and(eq(deadlines.userId, userId), eq(deadlines.courseId, id)))
+			.limit(1);
+
+		if (linkedDeadline) {
+			throw new CourseDeleteConflictError(
+				"has_deadlines",
+				"Cannot delete a course that still has deadlines. Delete its deadlines first.",
+			);
+		}
+
+		const [deleted] = await tx
+			.delete(courses)
+			.where(and(eq(courses.id, id), eq(courses.userId, userId)))
+			.returning({ id: courses.id });
+
+		return Boolean(deleted);
+	});
 }
 
 export async function createDeadlinesBatch(

@@ -13,18 +13,21 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "DuePod",
+	title: "DuePod — Syllabus Parser & Deadline Survival Player",
 	description:
-		"MP3 player-inspired syllabus parser and student deadline tracker.",
+		"Late-2000s MP3 player-inspired syllabus parser and student deadline tracker.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html
 			lang="en"
+			data-theme="emo-dark"
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
-			<body className="min-h-full flex flex-col">{children}</body>
+			<body className="min-h-full flex flex-col bg-[var(--dp-bg)] text-[var(--dp-ink)]">
+				{children}
+			</body>
 		</html>
 	);
 }

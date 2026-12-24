@@ -58,6 +58,52 @@ export const batchCreateDeadlinesSchema = z.strictObject({
 		.max(50, "At most 50 deadlines can be created at once."),
 });
 
+function nullableTrimmedString(max: number, label: string) {
+	return z
+		.union([
+			z
+				.string()
+				.trim()
+				.max(max, `${label} must be ${max} characters or fewer.`)
+				.transform((value) => (value.length === 0 ? null : value)),
+			z.null(),
+		])
+		.optional();
+}
+
+export const courseIdParamSchema = z.object({
+	id: z.uuid("Course id must be a valid UUID."),
+});
+
+export const createCourseSchema = z.strictObject({
+	code: z
+		.string()
+		.trim()
+		.min(1, "Course code is required.")
+		.max(40, "Course code must be 40 characters or fewer."),
+	professor: nullableTrimmedString(120, "Professor"),
+	term: nullableTrimmedString(60, "Term"),
+});
+
+export const updateCourseSchema = z
+	.strictObject({
+		code: z
+			.string()
+			.trim()
+			.min(1, "Course code is required.")
+			.max(40, "Course code must be 40 characters or fewer.")
+			.optional(),
+		professor: nullableTrimmedString(120, "Professor"),
+		term: nullableTrimmedString(60, "Term"),
+	})
+	.refine(
+		(value) =>
+			value.code !== undefined ||
+			value.professor !== undefined ||
+			value.term !== undefined,
+		{ message: "At least one course field must be provided." },
+	);
+
 export type DeadlineType = z.infer<typeof deadlineTypeSchema>;
 export type DeadlineStatus = z.infer<typeof deadlineStatusSchema>;
 export type CreateDeadlineInput = z.infer<typeof createDeadlineSchema>;
@@ -67,6 +113,8 @@ export type BatchCreateDeadlinesInput = z.infer<
 >;
 export type ListDeadlinesQuery = z.infer<typeof listDeadlinesQuerySchema>;
 export type UpdateDeadlineInput = z.infer<typeof updateDeadlineSchema>;
+export type CreateCourseInput = z.infer<typeof createCourseSchema>;
+export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;
 
 export interface CourseDTO {
 	id: string;

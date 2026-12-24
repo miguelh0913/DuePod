@@ -38,7 +38,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
 			setStep("verify");
 			setMessage(
-				`Verification code sent (valid for ${data.expiresInMinutes ?? 10} minutes). In development, check the server console.`,
+				`Code sent (valid ${data.expiresInMinutes ?? 10}m). In dev, check the server console.`,
 			);
 		} catch (err) {
 			setError(
@@ -80,68 +80,136 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 	}
 
 	return (
-		<section aria-labelledby="auth-heading">
-			<h2 id="auth-heading">Sign in with your .edu email</h2>
+		<section
+			aria-labelledby="auth-heading"
+			className="duepod-chassis w-full max-w-sm rounded-[2rem] border-2 p-5"
+		>
+			<div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-[var(--dp-muted)]">
+				<span className="font-bold text-[var(--dp-accent)]">
+					DuePod {"//"} v1.0
+				</span>
+				<span>LOCKED</span>
+			</div>
 
-			{message ? <p>{message}</p> : null}
-			{error ? <p role="alert">{error}</p> : null}
+			<div className="duepod-lcd rounded-xl border-2 p-4">
+				<div className="relative z-20 space-y-4">
+					<div className="border-b border-[var(--dp-chassis-edge)] pb-3">
+						<h1 className="font-mono text-xl font-extrabold tracking-tight text-[var(--dp-ink)]">
+							Due<span className="text-[var(--dp-accent)]">Pod</span>
+						</h1>
+						<h2
+							id="auth-heading"
+							className="mt-1 font-mono text-xs uppercase tracking-wider text-[var(--dp-muted)]"
+						>
+							Sign in with your .edu email
+						</h2>
+					</div>
 
-			{step === "email" ? (
-				<form onSubmit={handleRequestCode}>
-					<div>
-						<label htmlFor="auth-email">Campus email (.edu)</label>
-						<input
-							id="auth-email"
-							name="email"
-							type="email"
-							autoComplete="email"
-							required
-							value={email}
-							onChange={(event) => setEmail(event.target.value)}
-							placeholder="you@university.edu"
-						/>
-					</div>
-					<button type="submit" disabled={busy}>
-						{busy ? "Sending..." : "Send verification code"}
-					</button>
-				</form>
-			) : (
-				<form onSubmit={handleVerifyCode}>
-					<p>
-						Signing in as <strong>{email}</strong>
-					</p>
-					<div>
-						<label htmlFor="auth-code">6-digit code</label>
-						<input
-							id="auth-code"
-							name="code"
-							type="text"
-							inputMode="numeric"
-							autoComplete="one-time-code"
-							pattern="\d{6}"
-							maxLength={6}
-							required
-							value={code}
-							onChange={(event) => setCode(event.target.value)}
-						/>
-					</div>
-					<button type="submit" disabled={busy}>
-						{busy ? "Verifying..." : "Verify and sign in"}
-					</button>{" "}
-					<button
-						type="button"
-						disabled={busy}
-						onClick={() => {
-							setStep("email");
-							setCode("");
-							setMessage(null);
-							setError(null);
-						}}
-					>
-						Change email
-					</button>
-				</form>
-			)}
+					{message ? (
+						<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
+							{message}
+						</output>
+					) : null}
+					{error ? (
+						<p
+							role="alert"
+							className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+						>
+							{error}
+						</p>
+					) : null}
+
+					{step === "email" ? (
+						<form onSubmit={handleRequestCode} className="space-y-3">
+							<div className="space-y-1.5">
+								<label
+									htmlFor="auth-email"
+									className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+								>
+									Campus email (.edu)
+								</label>
+								<input
+									id="auth-email"
+									name="email"
+									type="email"
+									autoComplete="email"
+									required
+									value={email}
+									onChange={(event) => setEmail(event.target.value)}
+									placeholder="you@university.edu"
+									className="duepod-input w-full rounded-md px-3 py-2 font-mono text-sm placeholder:text-[var(--dp-muted)]/60"
+								/>
+							</div>
+							<button
+								type="submit"
+								disabled={busy}
+								className="duepod-btn-primary duepod-focus w-full rounded-md px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
+							>
+								{busy ? "Sending..." : "Send verification code"}
+							</button>
+						</form>
+					) : (
+						<form onSubmit={handleVerifyCode} className="space-y-3">
+							<p className="font-mono text-xs text-[var(--dp-muted)]">
+								UNLOCKING{" "}
+								<strong className="text-[var(--dp-ink)] break-all">
+									{email}
+								</strong>
+							</p>
+							<div className="space-y-1.5">
+								<label
+									htmlFor="auth-code"
+									className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+								>
+									6-digit code
+								</label>
+								<input
+									id="auth-code"
+									name="code"
+									type="text"
+									inputMode="numeric"
+									autoComplete="one-time-code"
+									pattern="\d{6}"
+									maxLength={6}
+									required
+									value={code}
+									onChange={(event) => setCode(event.target.value)}
+									placeholder="000000"
+									className="duepod-input w-full rounded-md px-3 py-2 text-center font-mono text-lg font-bold tracking-[0.4em]"
+								/>
+							</div>
+							<div className="flex flex-col gap-2">
+								<button
+									type="submit"
+									disabled={busy}
+									className="duepod-btn-primary duepod-focus w-full rounded-md px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
+								>
+									{busy ? "Verifying..." : "Verify and sign in"}
+								</button>
+								<button
+									type="button"
+									disabled={busy}
+									onClick={() => {
+										setStep("email");
+										setCode("");
+										setMessage(null);
+										setError(null);
+									}}
+									className="duepod-btn-ghost duepod-focus w-full rounded-md px-3 py-2 font-mono text-[11px] uppercase tracking-wider transition disabled:opacity-50"
+								>
+									Change email
+								</button>
+							</div>
+						</form>
+					)}
+				</div>
+			</div>
+
+			<div aria-hidden="true" className="mt-5 flex items-center justify-center">
+				<div className="duepod-wheel flex h-24 w-24 items-center justify-center rounded-full border-2 opacity-75">
+					<div className="duepod-wheel-center h-9 w-9 rounded-full border" />
+				</div>
+			</div>
 		</section>
 	);
 }
