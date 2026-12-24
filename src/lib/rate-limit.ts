@@ -16,7 +16,8 @@ export type RateLimiterName =
 	| "authVerifyEmail"
 	| "userWrite"
 	| "logout"
-	| "syllabusBurst";
+	| "syllabusBurst"
+	| "calendarExport";
 
 export type RateLimitFailureMode = "closed" | "open";
 
@@ -74,6 +75,13 @@ export const RATE_LIMIT_SPECS: Record<RateLimiterName, LimiterSpec> = {
 	syllabusBurst: {
 		prefix: "duepod:rl:syllabus-burst",
 		limit: 10,
+		windowMs: 10 * 60 * 1000,
+		windowDuration: "10 m",
+		failureMode: "closed",
+	},
+	calendarExport: {
+		prefix: "duepod:rl:calendar-export",
+		limit: 20,
 		windowMs: 10 * 60 * 1000,
 		windowDuration: "10 m",
 		failureMode: "closed",

@@ -69,6 +69,65 @@ export async function listDeadlines(
 	}));
 }
 
+export async function getCourseForUser(
+	userId: string,
+	courseId: string,
+	db?: Database,
+): Promise<CourseDTO | null> {
+	const client = db ?? getDb();
+	const [course] = await client
+		.select({
+			id: courses.id,
+			code: courses.code,
+			professor: courses.professor,
+			term: courses.term,
+		})
+		.from(courses)
+		.where(and(eq(courses.id, courseId), eq(courses.userId, userId)))
+		.limit(1);
+
+	return course ?? null;
+}
+
+export async function listDeadlinesForExport(
+	userId: string,
+	options: { status?: DeadlineStatus; courseId?: string } = {},
+	db?: Database,
+): Promise<DeadlineDTO[]> {
+	const client = db ?? getDb();
+	const conditions = [eq(deadlines.userId, userId)];
+
+	if (options.status) {
+		conditions.push(eq(deadlines.status, options.status));
+	}
+	if (options.courseId) {
+		conditions.push(eq(deadlines.courseId, options.courseId));
+	}
+
+	const rows = await client
+		.select({
+			id: deadlines.id,
+			courseId: deadlines.courseId,
+			courseCode: courses.code,
+			title: deadlines.title,
+			type: deadlines.type,
+			dueAt: deadlines.dueAt,
+			weightPct: deadlines.weightPct,
+			status: deadlines.status,
+			completedAt: deadlines.completedAt,
+		})
+		.from(deadlines)
+		.innerJoin(courses, eq(deadlines.courseId, courses.id))
+		.where(and(...conditions))
+		.orderBy(asc(deadlines.dueAt), asc(deadlines.id));
+
+	return rows.map((row) => ({
+		...row,
+		dueAt: row.dueAt.toISOString(),
+		completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+	}));
+}
+
 export async function createDeadline(
 	userId: string,
 	input: CreateDeadlineInput,

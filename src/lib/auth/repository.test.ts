@@ -5,6 +5,8 @@ import {
 	consumeOtpToken,
 	DEFAULT_COURSE_CODE,
 	findOrCreateUserByEmail,
+	UsernameTakenError,
+	updateUserUsername,
 } from "./repository";
 import { MAX_OTP_ATTEMPTS } from "./validation";
 
@@ -179,5 +181,54 @@ describe("auth repository", () => {
 			userId: createdUser.id,
 			code: DEFAULT_COURSE_CODE,
 		});
+	});
+
+	it("updates username scoped by userId and returns null when missing", async () => {
+		const dbFound = {
+			update: vi.fn(() => ({
+				set: vi.fn(() => ({
+					where: vi.fn(() => ({
+						returning: vi.fn().mockResolvedValue([{ username: "xX_emo_Xx" }]),
+					})),
+				})),
+			})),
+		} as unknown as Database;
+
+		expect(await updateUserUsername("user-1", "xX_emo_Xx", dbFound)).toBe(
+			"xX_emo_Xx",
+		);
+
+		const dbMissing = {
+			update: vi.fn(() => ({
+				set: vi.fn(() => ({
+					where: vi.fn(() => ({
+						returning: vi.fn().mockResolvedValue([]),
+					})),
+				})),
+			})),
+		} as unknown as Database;
+
+		expect(
+			await updateUserUsername("user-1", "xX_emo_Xx", dbMissing),
+		).toBeNull();
+	});
+
+	it("maps Postgres unique violation (23505) to UsernameTakenError", async () => {
+		const pgError = Object.assign(new Error("duplicate key"), {
+			cause: { code: "23505" },
+		});
+		const db = {
+			update: vi.fn(() => ({
+				set: vi.fn(() => ({
+					where: vi.fn(() => ({
+						returning: vi.fn().mockRejectedValue(pgError),
+					})),
+				})),
+			})),
+		} as unknown as Database;
+
+		await expect(
+			updateUserUsername("user-1", "xX_taken_Xx", db),
+		).rejects.toBeInstanceOf(UsernameTakenError);
 	});
 });

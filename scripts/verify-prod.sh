@@ -171,12 +171,14 @@ check_unauth() {
 }
 
 check_unauth "GET" "/api/auth/me"
+check_unauth "PATCH" "/api/profile/handle"
 check_unauth "PATCH" "/api/profile/theme"
 check_unauth "GET" "/api/courses"
 check_unauth "POST" "/api/courses"
 check_unauth "PATCH" "/api/courses/$DUMMY_UUID"
 check_unauth "DELETE" "/api/courses/$DUMMY_UUID"
 check_unauth "GET" "/api/deadlines"
+check_unauth "GET" "/api/calendar/export.ics"
 check_unauth "POST" "/api/deadlines"
 check_unauth "PATCH" "/api/deadlines/$DUMMY_UUID"
 check_unauth "DELETE" "/api/deadlines/$DUMMY_UUID"
@@ -286,6 +288,46 @@ fi
 if [[ -n "$JOB_ID" ]]; then
 	assert_status "IDOR UserB GET UserA parse job" "404" "$(curl -sS -b "$JAR_B" -X GET -o /dev/null -w "%{http_code}" "$BASE_URL/api/syllabi/$JOB_ID")"
 	assert_status "IDOR UserB POST UserA parse job" "404" "$(curl -sS -b "$JAR_B" -X POST -o /dev/null -w "%{http_code}" "$BASE_URL/api/syllabi/$JOB_ID/parse")"
+fi
+
+ICS_BAD_QUERY_HDR="$TMPDIR_WORK/ics_bad.hdr"
+ICS_BAD_QUERY_CODE="$(curl -sS -b "$JAR_A" -D "$ICS_BAD_QUERY_HDR" -o /dev/null -w "%{http_code}" "$BASE_URL/api/calendar/export.ics?courseId=not-a-uuid")"
+assert_status "UserA GET /api/calendar/export.ics invalid courseId" "400" "$ICS_BAD_QUERY_CODE"
+assert_no_store "UserA GET /api/calendar/export.ics invalid courseId" "$ICS_BAD_QUERY_HDR"
+
+ICS_A_HDR="$TMPDIR_WORK/ics_a.hdr"
+ICS_A_BODY="$TMPDIR_WORK/ics_a.body"
+ICS_A_CODE="$(curl -sS -b "$JAR_A" -D "$ICS_A_HDR" -o "$ICS_A_BODY" -w "%{http_code}" "$BASE_URL/api/calendar/export.ics")"
+assert_status "UserA GET /api/calendar/export.ics" "200" "$ICS_A_CODE"
+assert_no_store "UserA GET /api/calendar/export.ics" "$ICS_A_HDR"
+assert_header_contains "ICS Content-Type" "$ICS_A_HDR" "Content-Type" "text/calendar"
+assert_header_contains "ICS Content-Disposition" "$ICS_A_HDR" "Content-Disposition" "duepod-deadlines.ics"
+assert_header_contains "ICS X-Content-Type-Options" "$ICS_A_HDR" "X-Content-Type-Options" "nosniff"
+if grep -q "BEGIN:VCALENDAR" "$ICS_A_BODY" && grep -q "BEGIN:VEVENT" "$ICS_A_BODY" && grep -q "BEGIN:VALARM" "$ICS_A_BODY"; then
+	pass "UserA ICS body contains VCALENDAR, VEVENT, and VALARM"
+else
+	fail "UserA ICS body missing expected calendar blocks"
+fi
+if ! grep -Eq "userId|r2ObjectKey|syllabusKey" "$ICS_A_BODY"; then
+	pass "UserA ICS body omits internal keys"
+else
+	fail "UserA ICS body leaked internal key names"
+fi
+
+if [[ -n "$COURSE_ID" ]]; then
+	ICS_IDOR_HDR="$TMPDIR_WORK/ics_idor.hdr"
+	ICS_IDOR_CODE="$(curl -sS -b "$JAR_B" -D "$ICS_IDOR_HDR" -o /dev/null -w "%{http_code}" "$BASE_URL/api/calendar/export.ics?courseId=$COURSE_ID")"
+	assert_status "IDOR UserB GET UserA calendar export" "404" "$ICS_IDOR_CODE"
+	assert_no_store "IDOR UserB GET UserA calendar export" "$ICS_IDOR_HDR"
+fi
+
+ICS_B_BODY="$TMPDIR_WORK/ics_b.body"
+ICS_B_CODE="$(curl -sS -b "$JAR_B" -o "$ICS_B_BODY" -w "%{http_code}" "$BASE_URL/api/calendar/export.ics")"
+assert_status "UserB GET /api/calendar/export.ics" "200" "$ICS_B_CODE"
+if [[ -n "$DEADLINE_ID" ]] && grep -q "deadline-${DEADLINE_ID}@duepod.app" "$ICS_B_BODY"; then
+	fail "UserB ICS export leaked UserA deadline UID"
+else
+	pass "UserB ICS export isolates UserA deadlines"
 fi
 
 # Clean up User A's smoke test deadline and course.

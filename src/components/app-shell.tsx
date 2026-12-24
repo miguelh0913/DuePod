@@ -16,6 +16,8 @@ export function AppShell() {
 		useState<ThemeConfig>(DEFAULT_THEME_CONFIG);
 	const [savingTheme, setSavingTheme] = useState(false);
 	const [themeError, setThemeError] = useState<string | null>(null);
+	const [savingHandle, setSavingHandle] = useState(false);
+	const [handleError, setHandleError] = useState<string | null>(null);
 	const [checkingSession, setCheckingSession] = useState(true);
 	const [signingOut, setSigningOut] = useState(false);
 	const [authError, setAuthError] = useState<string | null>(null);
@@ -54,6 +56,7 @@ export function AppShell() {
 	const handleUnauthenticated = useCallback(() => {
 		setUser(null);
 		setThemeError(null);
+		setHandleError(null);
 	}, []);
 
 	const handleSignOut = useCallback(async () => {
@@ -75,6 +78,51 @@ export function AppShell() {
 			setSigningOut(false);
 		}
 	}, []);
+
+	const handleUsernameChange = useCallback(
+		async (nextUsername: string): Promise<boolean> => {
+			setHandleError(null);
+			setSavingHandle(true);
+			try {
+				const response = await fetch("/api/profile/handle", {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ username: nextUsername }),
+				});
+				if (response.status === 401) {
+					setUser(null);
+					setHandleError(null);
+					return false;
+				}
+				const data = (await response.json()) as {
+					username?: string;
+					error?: string;
+					issues?: Array<{ message?: string }>;
+				};
+				if (!response.ok || !data.username) {
+					const message =
+						data.issues?.[0]?.message ??
+						data.error ??
+						"Failed to update handle.";
+					setHandleError(message);
+					return false;
+				}
+				const savedUsername = data.username;
+				setUser((current) =>
+					current ? { ...current, username: savedUsername } : current,
+				);
+				return true;
+			} catch (err) {
+				setHandleError(
+					err instanceof Error ? err.message : "Failed to update handle.",
+				);
+				return false;
+			} finally {
+				setSavingHandle(false);
+			}
+		},
+		[],
+	);
 
 	const handleThemeChange = useCallback(
 		async (next: ThemeConfig) => {
@@ -155,6 +203,7 @@ export function AppShell() {
 						onAuthenticated={(authenticatedUser) => {
 							setAuthError(null);
 							setThemeError(null);
+							setHandleError(null);
 							setUser(authenticatedUser);
 							setThemeConfig(resolveThemeConfig(authenticatedUser.themeConfig));
 						}}
@@ -166,8 +215,12 @@ export function AppShell() {
 					themeConfig={themeConfig}
 					savingTheme={savingTheme}
 					themeError={themeError}
+					savingHandle={savingHandle}
+					handleError={handleError}
+					onClearHandleError={() => setHandleError(null)}
 					signingOut={signingOut}
 					authError={authError}
+					onHandleChange={handleUsernameChange}
 					onThemeChange={handleThemeChange}
 					onSignOut={handleSignOut}
 					onUnauthenticated={handleUnauthenticated}

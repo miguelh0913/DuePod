@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import {
+	type FormEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
 import { THEME_PRESETS, type ThemeConfig } from "@/lib/theme/presets";
 import { type DuePodView, nextView, wrapIndex } from "@/lib/ui/duepod-view";
@@ -16,8 +22,12 @@ interface DeadlineTrackerProps {
 	themeConfig: ThemeConfig;
 	savingTheme: boolean;
 	themeError: string | null;
+	savingHandle: boolean;
+	handleError: string | null;
+	onClearHandleError: () => void;
 	signingOut: boolean;
 	authError: string | null;
+	onHandleChange: (nextUsername: string) => Promise<boolean>;
 	onThemeChange: (next: ThemeConfig) => Promise<void>;
 	onSignOut: () => Promise<void>;
 	onUnauthenticated?: () => void;
@@ -52,14 +62,43 @@ export function DeadlineTracker({
 	themeConfig,
 	savingTheme,
 	themeError,
+	savingHandle,
+	handleError,
+	onClearHandleError,
 	signingOut,
 	authError,
+	onHandleChange,
 	onThemeChange,
 	onSignOut,
 	onUnauthenticated,
 }: DeadlineTrackerProps) {
 	const data = useDuePodData({ onUnauthenticated });
 	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+	const [editingHandle, setEditingHandle] = useState(false);
+	const [handleDraft, setHandleDraft] = useState(user.username);
+
+	const openHandleEditor = useCallback(() => {
+		onClearHandleError();
+		setHandleDraft(user.username);
+		setEditingHandle(true);
+	}, [onClearHandleError, user.username]);
+
+	const cancelHandleEditor = useCallback(() => {
+		onClearHandleError();
+		setHandleDraft(user.username);
+		setEditingHandle(false);
+	}, [onClearHandleError, user.username]);
+
+	const submitHandleEditor = useCallback(
+		async (event: FormEvent<HTMLFormElement>) => {
+			event.preventDefault();
+			const ok = await onHandleChange(handleDraft);
+			if (ok) {
+				setEditingHandle(false);
+			}
+		},
+		[handleDraft, onHandleChange],
+	);
 
 	const registerItemRef = useCallback(
 		(id: string, element: HTMLLIElement | null) => {
@@ -182,10 +221,65 @@ export function DeadlineTracker({
 							>
 								Due<span className="text-[var(--dp-accent)]">Pod</span>
 							</p>
-							<p className="mt-1 font-mono text-xs font-bold text-[var(--dp-accent-2)] break-all">
-								{user.username}
-							</p>
-							<p className="font-mono text-[10px] text-[var(--dp-muted)] break-all">
+							{editingHandle ? (
+								<form
+									onSubmit={(event) => void submitHandleEditor(event)}
+									className="mt-1.5 space-y-1.5"
+								>
+									<input
+										type="text"
+										aria-label="Handle"
+										value={handleDraft}
+										onChange={(event) => setHandleDraft(event.target.value)}
+										minLength={3}
+										maxLength={24}
+										disabled={savingHandle}
+										placeholder="xX_name_Xx"
+										autoComplete="username"
+										className="duepod-input duepod-focus w-full rounded border px-2 py-1 font-mono text-xs"
+									/>
+									{handleError ? (
+										<p
+											role="alert"
+											className="font-mono text-[10px] text-[var(--dp-danger)]"
+										>
+											{handleError}
+										</p>
+									) : null}
+									<div className="flex gap-1.5">
+										<button
+											type="submit"
+											disabled={savingHandle}
+											className="duepod-btn-primary duepod-focus flex-1 rounded px-2 py-1 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+										>
+											{savingHandle ? "Saving..." : "Save"}
+										</button>
+										<button
+											type="button"
+											disabled={savingHandle}
+											onClick={cancelHandleEditor}
+											className="duepod-btn-ghost duepod-focus rounded px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
+										>
+											Cancel
+										</button>
+									</div>
+								</form>
+							) : (
+								<div className="mt-1 flex items-center justify-between gap-2">
+									<p className="min-w-0 font-mono text-xs font-bold text-[var(--dp-accent-2)] break-all">
+										{user.username}
+									</p>
+									<button
+										type="button"
+										aria-label="Edit handle"
+										onClick={openHandleEditor}
+										className="duepod-btn-ghost duepod-focus shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider"
+									>
+										Edit
+									</button>
+								</div>
+							)}
+							<p className="mt-0.5 font-mono text-[10px] text-[var(--dp-muted)] break-all">
 								{user.email}
 							</p>
 						</div>
@@ -317,6 +411,13 @@ export function DeadlineTracker({
 								{authError}
 							</p>
 						) : null}
+						<a
+							href="/api/calendar/export.ics"
+							download="duepod-deadlines.ics"
+							className="duepod-btn-ghost duepod-focus flex w-full items-center justify-center rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider"
+						>
+							Export .ics
+						</a>
 						<button
 							type="button"
 							disabled={signingOut}
@@ -335,9 +436,16 @@ export function DeadlineTracker({
 							<span className="font-mono text-sm font-extrabold tracking-tight text-[var(--dp-ink)]">
 								Due<span className="text-[var(--dp-accent)]">Pod</span>
 							</span>
-							<span className="truncate font-mono text-[10px] text-[var(--dp-accent-2)]">
+							<button
+								type="button"
+								aria-label="Edit handle"
+								onClick={() =>
+									editingHandle ? cancelHandleEditor() : openHandleEditor()
+								}
+								className="duepod-focus min-w-0 truncate rounded px-1 py-0.5 text-left font-mono text-[10px] text-[var(--dp-accent-2)] underline decoration-dotted underline-offset-2"
+							>
 								{user.username}
-							</span>
+							</button>
 						</div>
 
 						<div className="flex shrink-0 items-center gap-1.5">
@@ -369,6 +477,14 @@ export function DeadlineTracker({
 									</button>
 								))}
 							</div>
+							<a
+								href="/api/calendar/export.ics"
+								download="duepod-deadlines.ics"
+								aria-label="Export calendar (.ics)"
+								className="duepod-btn-ghost duepod-focus rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap"
+							>
+								.ICS
+							</a>
 							<button
 								type="button"
 								disabled={signingOut}
@@ -379,6 +495,51 @@ export function DeadlineTracker({
 							</button>
 						</div>
 					</div>
+
+					{editingHandle ? (
+						<form
+							onSubmit={(event) => void submitHandleEditor(event)}
+							className="space-y-1 px-1"
+						>
+							<div className="flex items-center gap-1.5">
+								<input
+									type="text"
+									aria-label="Handle"
+									value={handleDraft}
+									onChange={(event) => setHandleDraft(event.target.value)}
+									minLength={3}
+									maxLength={24}
+									disabled={savingHandle}
+									placeholder="xX_name_Xx"
+									autoComplete="username"
+									className="duepod-input duepod-focus min-w-0 flex-1 rounded border px-2 py-1 font-mono text-[11px]"
+								/>
+								<button
+									type="submit"
+									disabled={savingHandle}
+									className="duepod-btn-primary duepod-focus shrink-0 rounded px-2 py-1 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+								>
+									Save
+								</button>
+								<button
+									type="button"
+									disabled={savingHandle}
+									onClick={cancelHandleEditor}
+									className="duepod-btn-ghost duepod-focus shrink-0 rounded px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
+								>
+									Cancel
+								</button>
+							</div>
+							{handleError ? (
+								<p
+									role="alert"
+									className="font-mono text-[10px] text-[var(--dp-danger)]"
+								>
+									{handleError}
+								</p>
+							) : null}
+						</form>
+					) : null}
 
 					<nav
 						aria-label="Mobile views"

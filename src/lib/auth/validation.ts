@@ -30,6 +30,25 @@ export const otpCodeSchema = z
 	.trim()
 	.regex(/^\d{6}$/, "Verification code must be 6 digits.");
 
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 24;
+
+export const usernameSchema = z
+	.string()
+	.trim()
+	.min(
+		USERNAME_MIN_LENGTH,
+		`Handle must be at least ${USERNAME_MIN_LENGTH} characters.`,
+	)
+	.max(
+		USERNAME_MAX_LENGTH,
+		`Handle must be ${USERNAME_MAX_LENGTH} characters or fewer.`,
+	)
+	.regex(
+		/^[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9]$/,
+		"Handle can only use letters, numbers, underscores, and hyphens, and must start and end with a letter or number.",
+	);
+
 export const requestAuthSchema = z.strictObject({
 	email: eduEmailSchema,
 });
@@ -39,8 +58,15 @@ export const verifyAuthSchema = z.strictObject({
 	code: otpCodeSchema,
 });
 
+export const updateProfileHandleSchema = z.strictObject({
+	username: usernameSchema,
+});
+
 export type RequestAuthInput = z.infer<typeof requestAuthSchema>;
 export type VerifyAuthInput = z.infer<typeof verifyAuthSchema>;
+export type UpdateProfileHandleInput = z.infer<
+	typeof updateProfileHandleSchema
+>;
 
 export interface AuthUserDTO {
 	id: string;

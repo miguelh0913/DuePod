@@ -25,6 +25,11 @@ export const listDeadlinesQuerySchema = z.object({
 	status: deadlineStatusSchema.optional(),
 });
 
+export const exportCalendarQuerySchema = z.object({
+	status: deadlineStatusSchema.optional().default("upcoming"),
+	courseId: z.uuid("courseId must be a valid UUID.").optional(),
+});
+
 export const deadlineIdParamSchema = z.object({
 	id: z.uuid("Deadline id must be a valid UUID."),
 });
@@ -112,6 +117,7 @@ export type BatchCreateDeadlinesInput = z.infer<
 	typeof batchCreateDeadlinesSchema
 >;
 export type ListDeadlinesQuery = z.infer<typeof listDeadlinesQuerySchema>;
+export type ExportCalendarQuery = z.infer<typeof exportCalendarQuerySchema>;
 export type UpdateDeadlineInput = z.infer<typeof updateDeadlineSchema>;
 export type CreateCourseInput = z.infer<typeof createCourseSchema>;
 export type UpdateCourseInput = z.infer<typeof updateCourseSchema>;

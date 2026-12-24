@@ -3,6 +3,8 @@ import {
 	eduEmailSchema,
 	otpCodeSchema,
 	requestAuthSchema,
+	updateProfileHandleSchema,
+	usernameSchema,
 	verifyAuthSchema,
 } from "./validation";
 
@@ -65,6 +67,43 @@ describe("auth request/verify schemas", () => {
 				email: "a@mit.edu",
 				code: "123456",
 				role: "admin",
+			}).success,
+		).toBe(false);
+	});
+});
+
+describe("usernameSchema and updateProfileHandleSchema", () => {
+	it("accepts and trims valid Y2K handles", () => {
+		const result = usernameSchema.safeParse("  xX_name_Xx  ");
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data).toBe("xX_name_Xx");
+		}
+		expect(usernameSchema.safeParse("emo-kid_08").success).toBe(true);
+		expect(usernameSchema.safeParse("a1b").success).toBe(true);
+		expect(usernameSchema.safeParse("a".repeat(24)).success).toBe(true);
+	});
+
+	it("rejects invalid handles and unexpected extra fields", () => {
+		const invalid = [
+			"",
+			"ab",
+			"a".repeat(25),
+			"_nope",
+			"nope_",
+			"-nope",
+			"nope-",
+			"has space",
+			"bad@char",
+			"<script>",
+		];
+		for (const handle of invalid) {
+			expect(usernameSchema.safeParse(handle).success).toBe(false);
+		}
+		expect(
+			updateProfileHandleSchema.safeParse({
+				username: "xX_name_Xx",
+				extra: true,
 			}).success,
 		).toBe(false);
 	});

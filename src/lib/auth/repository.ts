@@ -13,6 +13,13 @@ import { type AuthUserDTO, MAX_OTP_ATTEMPTS } from "./validation";
 
 export const DEFAULT_COURSE_CODE = "GENERAL";
 
+export class UsernameTakenError extends Error {
+	constructor(message = "That handle is already taken.") {
+		super(message);
+		this.name = "UsernameTakenError";
+	}
+}
+
 function getPgErrorCode(error: unknown): string | undefined {
 	if (!error || typeof error !== "object") {
 		return undefined;
@@ -304,6 +311,29 @@ export async function updateUserThemeConfig(
 	}
 
 	return resolveThemeConfig(updated.themeConfig);
+}
+
+export async function updateUserUsername(
+	userId: string,
+	username: string,
+	db?: Database,
+): Promise<string | null> {
+	const client = db ?? getDb();
+
+	try {
+		const [updated] = await client
+			.update(users)
+			.set({ username })
+			.where(eq(users.id, userId))
+			.returning({ username: users.username });
+
+		return updated?.username ?? null;
+	} catch (error) {
+		if (getPgErrorCode(error) === "23505") {
+			throw new UsernameTakenError();
+		}
+		throw error;
+	}
 }
 
 export async function revokeSessionByTokenHash(
