@@ -164,10 +164,33 @@ describe("rate-limit", () => {
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
 		vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+		vi.stubEnv("KV_REST_API_URL", "");
+		vi.stubEnv("KV_REST_API_TOKEN", "");
 
 		await expect(enforceRateLimit("authRequestIp", "1.2.3.4")).rejects.toThrow(
 			/UPSTASH_REDIS_REST_URL/,
 		);
+	});
+
+	it("accepts Vercel Marketplace KV_REST_API_* fallback env vars", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+		vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+		vi.stubEnv("KV_REST_API_URL", "https://kv.example.com");
+		vi.stubEnv("KV_REST_API_TOKEN", "kv-secret-token");
+		mockUpstashLimit.mockResolvedValue({
+			success: true,
+			limit: 15,
+			remaining: 14,
+			reset: Date.now() + 60_000,
+		});
+
+		const response = await enforceRateLimit("authRequestIp", "203.0.113.2");
+		expect(response).toBeNull();
+		expect(mockRedisCtor).toHaveBeenCalledWith({
+			url: "https://kv.example.com",
+			token: "kv-secret-token",
+		});
 	});
 
 	it("fails closed (503) on auth/syllabus limiters when Redis throws in production", async () => {
