@@ -32,6 +32,8 @@ export class SyllabusTooLargeError extends Error {
 
 export interface R2Config {
 	endpoint: string;
+	region: string;
+	forcePathStyle: boolean;
 	accessKeyId: string;
 	secretAccessKey: string;
 	bucketName: string;
@@ -66,6 +68,10 @@ export function isLocalStorageEnabled(): boolean {
 export function getR2Config(): R2Config {
 	const accountId = readTrimmedEnv("R2_ACCOUNT_ID");
 	const explicitEndpoint = readTrimmedEnv("R2_ENDPOINT");
+	const region = readTrimmedEnv("R2_REGION") || "auto";
+	const forcePathStyleRaw = readTrimmedEnv("R2_FORCE_PATH_STYLE").toLowerCase();
+	const forcePathStyle =
+		forcePathStyleRaw === "true" || forcePathStyleRaw === "1";
 	const accessKeyId = readTrimmedEnv("R2_ACCESS_KEY_ID");
 	const secretAccessKey = readTrimmedEnv("R2_SECRET_ACCESS_KEY");
 	const bucketName = readTrimmedEnv("R2_BUCKET_NAME");
@@ -93,6 +99,8 @@ export function getR2Config(): R2Config {
 	return {
 		endpoint:
 			explicitEndpoint || `https://${accountId}.r2.cloudflarestorage.com`,
+		region,
+		forcePathStyle,
 		accessKeyId,
 		secretAccessKey,
 		bucketName,
@@ -101,8 +109,9 @@ export function getR2Config(): R2Config {
 
 function createR2Client(config: R2Config): S3Client {
 	return new S3Client({
-		region: "auto",
+		region: config.region,
 		endpoint: config.endpoint,
+		forcePathStyle: config.forcePathStyle,
 		credentials: {
 			accessKeyId: config.accessKeyId,
 			secretAccessKey: config.secretAccessKey,

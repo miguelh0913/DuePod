@@ -17,6 +17,8 @@ const JOB_ID = "22222222-2222-4222-8222-222222222222";
 const R2_ENV_KEYS = [
 	"R2_ACCOUNT_ID",
 	"R2_ENDPOINT",
+	"R2_REGION",
+	"R2_FORCE_PATH_STYLE",
 	"R2_ACCESS_KEY_ID",
 	"R2_SECRET_ACCESS_KEY",
 	"R2_BUCKET_NAME",
@@ -96,5 +98,31 @@ describe("r2 storage adapter", () => {
 		await expect(readSyllabusBytesBounded(key, 5, tempDir)).rejects.toThrow(
 			SyllabusTooLargeError,
 		);
+	});
+
+	it("supports path-style S3 endpoints such as Neon Object Storage", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv(
+			"R2_ENDPOINT",
+			"https://br-example.storage.us-east-1.aws.neon.tech",
+		);
+		vi.stubEnv("R2_REGION", "us-east-1");
+		vi.stubEnv("R2_FORCE_PATH_STYLE", "true");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "test-key-id");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "test-secret");
+		vi.stubEnv("R2_BUCKET_NAME", "duepod-syllabi");
+
+		const key = generateSyllabusObjectKey(USER_ID);
+		const presign = await createPresignedSyllabusUpload({
+			jobId: JOB_ID,
+			key,
+			sizeBytes: 1024,
+		});
+
+		const parsed = new URL(presign.uploadUrl);
+		expect(parsed.origin).toBe(
+			"https://br-example.storage.us-east-1.aws.neon.tech",
+		);
+		expect(parsed.pathname).toBe(`/duepod-syllabi/${key}`);
 	});
 });
