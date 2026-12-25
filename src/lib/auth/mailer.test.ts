@@ -51,7 +51,7 @@ describe("sendOtpCode", () => {
 		).rejects.toThrow(/RESEND_FROM_EMAIL/);
 	});
 
-	it("posts plain-text OTP email to Resend API when configured", async () => {
+	it("posts multipart HTML + plain-text OTP email with idempotency key and optional reply_to", async () => {
 		const mockFetch = vi.fn().mockResolvedValue(
 			new Response(JSON.stringify({ id: "email_123" }), {
 				status: 200,
@@ -61,7 +61,8 @@ describe("sendOtpCode", () => {
 		globalThis.fetch = mockFetch;
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("RESEND_API_KEY", "re_live_secret");
-		vi.stubEnv("RESEND_FROM_EMAIL", "DuePod <noreply@duepod.app>");
+		vi.stubEnv("RESEND_FROM_EMAIL", "DuePod <login@mail.duepod.fyi>");
+		vi.stubEnv("RESEND_REPLY_TO", "support@duepod.fyi");
 
 		await sendOtpCode({
 			email: "student@mit.edu",
@@ -75,11 +76,13 @@ describe("sendOtpCode", () => {
 		expect(init.method).toBe("POST");
 		const headers = init.headers as Record<string, string>;
 		expect(headers.Authorization).toBe("Bearer re_live_secret");
+		expect(headers["Idempotency-Key"]).toMatch(/^otp-/);
 		const payload = JSON.parse(String(init.body)) as Record<string, unknown>;
-		expect(payload.from).toBe("DuePod <noreply@duepod.app>");
+		expect(payload.from).toBe("DuePod <login@mail.duepod.fyi>");
 		expect(payload.to).toEqual(["student@mit.edu"]);
+		expect(payload.reply_to).toBe("support@duepod.fyi");
 		expect(String(payload.text)).toContain("654321");
-		expect(payload).not.toHaveProperty("html");
+		expect(String(payload.html)).toContain("654321");
 	});
 
 	it("throws a sanitized error on non-2xx Resend response", async () => {

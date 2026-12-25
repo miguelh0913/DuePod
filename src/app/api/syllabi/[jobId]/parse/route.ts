@@ -47,6 +47,8 @@ const INSUFFICIENT_TEXT_MESSAGE =
 const GENERIC_PARSE_FAILURE_MESSAGE =
 	"Syllabus parsing failed. Please try again.";
 
+export const maxDuration = 60;
+
 function getSanitizedParseErrorMessage(error: unknown): string {
 	if (
 		error instanceof SyllabusObjectNotFoundError ||

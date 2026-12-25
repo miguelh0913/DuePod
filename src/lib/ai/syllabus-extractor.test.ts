@@ -16,6 +16,7 @@ describe("syllabus AI extractor", () => {
 		delete process.env.AI_API_KEY;
 		delete process.env.AI_MODEL;
 		delete process.env.AI_BASE_URL;
+		delete process.env.AI_REASONING_EFFORT;
 	});
 
 	afterEach(() => {
@@ -108,6 +109,27 @@ describe("syllabus AI extractor", () => {
 		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
 		expect(url).toBe("https://example.test/v1/chat/completions");
 		expect(init.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	it("forwards optional AI_REASONING_EFFORT when configured", async () => {
+		vi.stubEnv("AI_API_KEY", "test-key");
+		vi.stubEnv("AI_MODEL", "gemini-3.5-flash-lite");
+		vi.stubEnv("AI_REASONING_EFFORT", "low");
+
+		const fetchMock = vi.fn().mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					choices: [{ message: { content: JSON.stringify({ items: [] }) } }],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			),
+		);
+		globalThis.fetch = fetchMock;
+
+		await extractDeadlinesFromSyllabusText("Empty syllabus.");
+		const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+		const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+		expect(body.reasoning_effort).toBe("low");
 	});
 
 	it("maps timeout, upstream error, and invalid model JSON to sanitized errors", async () => {

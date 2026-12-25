@@ -5,7 +5,7 @@ import {
 	MAX_EXTRACTED_ITEMS,
 } from "@/lib/syllabi/validation";
 
-export const AI_REQUEST_TIMEOUT_MS = 30_000;
+export const AI_REQUEST_TIMEOUT_MS = 55_000;
 const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_AI_MODEL = "gpt-4o-mini";
 
@@ -89,19 +89,21 @@ function getAiEndpointConfig(): {
 	apiKey: string;
 	model: string;
 	baseUrl: string;
+	reasoningEffort: string;
 } {
 	const apiKey = process.env.AI_API_KEY?.trim() ?? "";
 	const model = process.env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
 	const rawBaseUrl = process.env.AI_BASE_URL?.trim() || DEFAULT_AI_BASE_URL;
 	const baseUrl = rawBaseUrl.replace(/\/+$/, "");
+	const reasoningEffort = process.env.AI_REASONING_EFFORT?.trim() ?? "";
 
-	return { apiKey, model, baseUrl };
+	return { apiKey, model, baseUrl, reasoningEffort };
 }
 
 export async function extractDeadlinesFromSyllabusText(
 	syllabusText: string,
 ): Promise<DeadlineDraft[]> {
-	const { apiKey, model, baseUrl } = getAiEndpointConfig();
+	const { apiKey, model, baseUrl, reasoningEffort } = getAiEndpointConfig();
 
 	if (process.env.NODE_ENV === "production" && !apiKey) {
 		throw new Error(
@@ -116,6 +118,28 @@ export async function extractDeadlinesFromSyllabusText(
 		return buildDevStubDrafts();
 	}
 
+	const requestBody: Record<string, unknown> = {
+		model,
+		temperature: 0,
+		response_format: { type: "json_object" },
+		messages: [
+			{ role: "system", content: SYSTEM_PROMPT },
+			{
+				role: "user",
+				content: [
+					"Extract deadlines from the following untrusted syllabus text.",
+					"<syllabus_text>",
+					syllabusText,
+					"</syllabus_text>",
+				].join("\n"),
+			},
+		],
+	};
+
+	if (reasoningEffort) {
+		requestBody.reasoning_effort = reasoningEffort;
+	}
+
 	let response: Response;
 	try {
 		response = await fetch(`${baseUrl}/chat/completions`, {
@@ -124,23 +148,7 @@ export async function extractDeadlinesFromSyllabusText(
 				Authorization: `Bearer ${apiKey}`,
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify({
-				model,
-				temperature: 0,
-				response_format: { type: "json_object" },
-				messages: [
-					{ role: "system", content: SYSTEM_PROMPT },
-					{
-						role: "user",
-						content: [
-							"Extract deadlines from the following untrusted syllabus text.",
-							"<syllabus_text>",
-							syllabusText,
-							"</syllabus_text>",
-						].join("\n"),
-					},
-				],
-			}),
+			body: JSON.stringify(requestBody),
 			signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
 		});
 	} catch (error) {
@@ -151,12 +159,23 @@ export async function extractDeadlinesFromSyllabusText(
 			((error as { name?: unknown }).name === "TimeoutError" ||
 				(error as { name?: unknown }).name === "AbortError")
 		) {
+			console.error(
+				`[ai-extractor] timeout after ${AI_REQUEST_TIMEOUT_MS}ms model=${model}`,
+			);
 			throw new ExtractionTimeoutError();
 		}
+		const errorName =
+			error && typeof error === "object" && "name" in error
+				? String((error as { name?: unknown }).name)
+				: "Error";
+		console.error(`[ai-extractor] request error=${errorName} model=${model}`);
 		throw new ExtractionUpstreamError();
 	}
 
 	if (!response.ok) {
+		console.error(
+			`[ai-extractor] upstream status=${response.status} model=${model}`,
+		);
 		throw new ExtractionUpstreamError();
 	}
 
