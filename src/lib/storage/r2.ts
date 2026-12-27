@@ -1,9 +1,18 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+	mkdir,
+	open,
+	readFile,
+	stat,
+	unlink,
+	writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import {
+	DeleteObjectCommand,
 	GetObjectCommand,
+	HeadObjectCommand,
 	PutObjectCommand,
 	S3Client,
 } from "@aws-sdk/client-s3";
@@ -12,9 +21,31 @@ import {
 	MAX_SYLLABUS_SIZE_BYTES,
 	PRESIGN_EXPIRES_IN_SECONDS,
 } from "@/lib/syllabi/validation";
+import {
+	MAX_TRACK_SIZE_BYTES,
+	TRACK_PRESIGN_EXPIRES_IN_SECONDS,
+	TRACK_STREAM_EXPIRES_IN_SECONDS,
+} from "@/lib/tracks/validation";
 
 const SYLLABUS_KEY_REGEX =
 	/^syllabi\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i;
+
+const TRACK_KEY_REGEX =
+	/^tracks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3$/i;
+
+export class TrackObjectNotFoundError extends Error {
+	constructor() {
+		super("Uploaded audio track file was not found.");
+		this.name = "TrackObjectNotFoundError";
+	}
+}
+
+export class TrackTooLargeError extends Error {
+	constructor(maxBytes: number = MAX_TRACK_SIZE_BYTES) {
+		super(`Uploaded MP3 exceeds the ${maxBytes}-byte size limit.`);
+		this.name = "TrackTooLargeError";
+	}
+}
 
 export class SyllabusObjectNotFoundError extends Error {
 	constructor() {
@@ -301,5 +332,263 @@ export async function readSyllabusBytesBounded(
 			throw new SyllabusObjectNotFoundError();
 		}
 		throw error;
+	}
+}
+
+export interface PresignedTrackUploadResult {
+	uploadUrl: string;
+	expiresInSeconds: number;
+	requiredHeaders: { "Content-Type": "audio/mpeg" };
+}
+
+export function assertValidTrackObjectKey(key: string): void {
+	if (!TRACK_KEY_REGEX.test(key)) {
+		throw new Error("Invalid track storage key.");
+	}
+}
+
+export function resolveLocalTrackPath(
+	key: string,
+	baseDir: string = getLocalUploadBaseDir(),
+): string {
+	assertValidTrackObjectKey(key);
+	const resolvedBaseDir = path.resolve(/*turbopackIgnore: true*/ baseDir);
+	const resolvedPath = path.resolve(resolvedBaseDir, key);
+	if (!resolvedPath.startsWith(resolvedBaseDir + path.sep)) {
+		throw new Error("Storage path escapes base directory.");
+	}
+	return resolvedPath;
+}
+
+export function generateTrackObjectKey(userId: string): string {
+	const key = `tracks/${userId}/${randomUUID()}.mp3`;
+	assertValidTrackObjectKey(key);
+	return key;
+}
+
+export async function createPresignedTrackUpload(params: {
+	trackId: string;
+	key: string;
+	sizeBytes: number;
+}): Promise<PresignedTrackUploadResult> {
+	assertValidTrackObjectKey(params.key);
+
+	if (process.env.NODE_ENV === "production" || isR2Configured()) {
+		const config = getR2Config();
+		const client = createR2Client(config);
+		const command = new PutObjectCommand({
+			Bucket: config.bucketName,
+			Key: params.key,
+			ContentType: "audio/mpeg",
+			ContentLength: params.sizeBytes,
+		});
+		const uploadUrl = await getSignedUrl(client, command, {
+			expiresIn: TRACK_PRESIGN_EXPIRES_IN_SECONDS,
+		});
+
+		return {
+			uploadUrl,
+			expiresInSeconds: TRACK_PRESIGN_EXPIRES_IN_SECONDS,
+			requiredHeaders: { "Content-Type": "audio/mpeg" },
+		};
+	}
+
+	return {
+		uploadUrl: `/api/tracks/${params.trackId}/upload`,
+		expiresInSeconds: TRACK_PRESIGN_EXPIRES_IN_SECONDS,
+		requiredHeaders: { "Content-Type": "audio/mpeg" },
+	};
+}
+
+export async function createPresignedTrackDownloadUrl(
+	key: string,
+): Promise<string> {
+	assertValidTrackObjectKey(key);
+	const config = getR2Config();
+	const client = createR2Client(config);
+	const command = new GetObjectCommand({
+		Bucket: config.bucketName,
+		Key: key,
+		ResponseContentType: "audio/mpeg",
+	});
+	return getSignedUrl(client, command, {
+		expiresIn: TRACK_STREAM_EXPIRES_IN_SECONDS,
+	});
+}
+
+export async function writeLocalTrackBytes(
+	key: string,
+	bytes: Uint8Array,
+	baseDir?: string,
+): Promise<void> {
+	if (!isLocalStorageEnabled()) {
+		throw new Error(
+			"Local track storage is disabled in production or when R2 is configured.",
+		);
+	}
+	const targetPath = resolveLocalTrackPath(key, baseDir);
+	await mkdir(path.dirname(targetPath), { recursive: true });
+	await writeFile(targetPath, bytes);
+}
+
+export async function inspectTrackObject(
+	key: string,
+	maxBytes: number = MAX_TRACK_SIZE_BYTES,
+	baseDir?: string,
+): Promise<{ sizeBytes: number; headerBytes: Uint8Array }> {
+	assertValidTrackObjectKey(key);
+	const headerMax = 4096;
+
+	if (process.env.NODE_ENV === "production" || isR2Configured()) {
+		const config = getR2Config();
+		const client = createR2Client(config);
+		try {
+			const head = await client.send(
+				new HeadObjectCommand({
+					Bucket: config.bucketName,
+					Key: key,
+				}),
+			);
+			const sizeBytes = head.ContentLength ?? 0;
+			if (sizeBytes <= 0) {
+				throw new TrackObjectNotFoundError();
+			}
+			if (sizeBytes > maxBytes) {
+				throw new TrackTooLargeError(maxBytes);
+			}
+			const rangeEnd = Math.min(sizeBytes - 1, headerMax - 1);
+			const response = await client.send(
+				new GetObjectCommand({
+					Bucket: config.bucketName,
+					Key: key,
+					Range: `bytes=0-${rangeEnd}`,
+				}),
+			);
+			if (!response.Body) {
+				throw new TrackObjectNotFoundError();
+			}
+			const headerBytes = await readStreamBounded(
+				response.Body as AsyncIterable<Uint8Array>,
+				headerMax,
+			);
+			return { sizeBytes, headerBytes };
+		} catch (error) {
+			if (
+				error instanceof TrackObjectNotFoundError ||
+				error instanceof TrackTooLargeError
+			) {
+				throw error;
+			}
+			const errName =
+				error && typeof error === "object" && "name" in error
+					? String((error as { name?: unknown }).name)
+					: "";
+			if (errName === "NoSuchKey" || errName === "NotFound") {
+				throw new TrackObjectNotFoundError();
+			}
+			throw error;
+		}
+	}
+
+	const targetPath = resolveLocalTrackPath(key, baseDir);
+	try {
+		const info = await stat(/*turbopackIgnore: true*/ targetPath);
+		if (info.size > maxBytes) {
+			throw new TrackTooLargeError(maxBytes);
+		}
+		const handle = await open(/*turbopackIgnore: true*/ targetPath, "r");
+		try {
+			const length = Math.min(info.size, headerMax);
+			const buffer = Buffer.alloc(length);
+			const { bytesRead } = await handle.read(buffer, 0, length, 0);
+			return {
+				sizeBytes: info.size,
+				headerBytes: new Uint8Array(buffer.subarray(0, bytesRead)),
+			};
+		} finally {
+			await handle.close();
+		}
+	} catch (error) {
+		if (error instanceof TrackTooLargeError) {
+			throw error;
+		}
+		if (
+			error &&
+			typeof error === "object" &&
+			"code" in error &&
+			(error as { code?: unknown }).code === "ENOENT"
+		) {
+			throw new TrackObjectNotFoundError();
+		}
+		throw error;
+	}
+}
+
+export async function getLocalTrackFileInfo(
+	key: string,
+	baseDir?: string,
+): Promise<{ sizeBytes: number; filePath: string }> {
+	const filePath = resolveLocalTrackPath(key, baseDir);
+	try {
+		const info = await stat(/*turbopackIgnore: true*/ filePath);
+		return { sizeBytes: info.size, filePath };
+	} catch (error) {
+		if (
+			error &&
+			typeof error === "object" &&
+			"code" in error &&
+			(error as { code?: unknown }).code === "ENOENT"
+		) {
+			throw new TrackObjectNotFoundError();
+		}
+		throw error;
+	}
+}
+
+export async function readLocalTrackSlice(
+	key: string,
+	start: number,
+	endInclusive: number,
+	baseDir?: string,
+): Promise<Uint8Array> {
+	const filePath = resolveLocalTrackPath(key, baseDir);
+	const length = Math.max(0, endInclusive - start + 1);
+	const handle = await open(/*turbopackIgnore: true*/ filePath, "r");
+	try {
+		const buffer = Buffer.alloc(length);
+		const { bytesRead } = await handle.read(buffer, 0, length, start);
+		return new Uint8Array(buffer.subarray(0, bytesRead));
+	} finally {
+		await handle.close();
+	}
+}
+
+export async function deleteTrackObjectBestEffort(
+	key: string,
+	baseDir?: string,
+): Promise<void> {
+	assertValidTrackObjectKey(key);
+	try {
+		if (process.env.NODE_ENV === "production" || isR2Configured()) {
+			const config = getR2Config();
+			const client = createR2Client(config);
+			await client.send(
+				new DeleteObjectCommand({
+					Bucket: config.bucketName,
+					Key: key,
+				}),
+			);
+			return;
+		}
+		const targetPath = resolveLocalTrackPath(key, baseDir);
+		await unlink(/*turbopackIgnore: true*/ targetPath);
+	} catch (error) {
+		const code =
+			error && typeof error === "object" && "code" in error
+				? String((error as { code?: unknown }).code)
+				: "";
+		if (code !== "ENOENT") {
+			console.error("[storage] best-effort track delete failed:", error);
+		}
 	}
 }

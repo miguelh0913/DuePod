@@ -82,6 +82,12 @@ test.describe("Handheld MP3-player mobile shell", () => {
 		).toBeVisible();
 		await assertNoOverflow("Syllabus PDF");
 
+		await menuButton.click();
+		await expect(
+			page.getByRole("heading", { name: "MP3 Jukebox" }),
+		).toBeVisible();
+		await assertNoOverflow("MP3 Jukebox");
+
 		// Wrap back to Wall of Shame and mark the selected item survived via center OK button.
 		await menuButton.click();
 		await expect(

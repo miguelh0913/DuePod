@@ -94,8 +94,9 @@ describe("duepod-view helpers", () => {
 
 	it("cycles views forward and backward", () => {
 		expect(nextView("shame", 1)).toBe("fame");
-		expect(nextView("syllabus", 1)).toBe("shame");
-		expect(nextView("shame", -1)).toBe("syllabus");
+		expect(nextView("syllabus", 1)).toBe("jukebox");
+		expect(nextView("jukebox", 1)).toBe("shame");
+		expect(nextView("shame", -1)).toBe("jukebox");
 	});
 
 	it("normalizes angle deltas across -PI/PI seam and computes discrete wheel steps", () => {

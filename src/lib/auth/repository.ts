@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { type Database, getDb } from "@/db";
 import { authTokens, courses, sessions, users } from "@/db/schema";
+import { resolveMoodEmoji } from "@/lib/mood/emojis";
 import {
 	DEFAULT_THEME_CONFIG,
 	resolveThemeConfig,
@@ -160,6 +161,7 @@ export async function findOrCreateUserByEmail(
 			id: users.id,
 			email: users.email,
 			username: users.username,
+			moodEmoji: users.moodEmoji,
 			themeConfig: users.themeConfig,
 		})
 		.from(users)
@@ -171,6 +173,7 @@ export async function findOrCreateUserByEmail(
 			id: existing.id,
 			email: existing.email,
 			username: existing.username,
+			moodEmoji: resolveMoodEmoji(existing.moodEmoji),
 			themeConfig: resolveThemeConfig(existing.themeConfig),
 		};
 	}
@@ -190,6 +193,7 @@ export async function findOrCreateUserByEmail(
 						id: users.id,
 						email: users.email,
 						username: users.username,
+						moodEmoji: users.moodEmoji,
 						themeConfig: users.themeConfig,
 					});
 
@@ -206,6 +210,7 @@ export async function findOrCreateUserByEmail(
 					id: inserted.id,
 					email: inserted.email,
 					username: inserted.username,
+					moodEmoji: resolveMoodEmoji(inserted.moodEmoji),
 					themeConfig: resolveThemeConfig(inserted.themeConfig),
 				};
 			});
@@ -222,6 +227,7 @@ export async function findOrCreateUserByEmail(
 					id: users.id,
 					email: users.email,
 					username: users.username,
+					moodEmoji: users.moodEmoji,
 					themeConfig: users.themeConfig,
 				})
 				.from(users)
@@ -233,6 +239,7 @@ export async function findOrCreateUserByEmail(
 					id: concurrentUser.id,
 					email: concurrentUser.email,
 					username: concurrentUser.username,
+					moodEmoji: resolveMoodEmoji(concurrentUser.moodEmoji),
 					themeConfig: resolveThemeConfig(concurrentUser.themeConfig),
 				};
 			}
@@ -267,6 +274,7 @@ export async function getSessionUserByTokenHash(
 			id: users.id,
 			email: users.email,
 			username: users.username,
+			moodEmoji: users.moodEmoji,
 			themeConfig: users.themeConfig,
 		})
 		.from(sessions)
@@ -288,8 +296,30 @@ export async function getSessionUserByTokenHash(
 		id: row.id,
 		email: row.email,
 		username: row.username,
+		moodEmoji: resolveMoodEmoji(row.moodEmoji),
 		themeConfig: resolveThemeConfig(row.themeConfig),
 	};
+}
+
+export async function updateUserMoodEmoji(
+	userId: string,
+	moodEmoji: string | null,
+	db?: Database,
+): Promise<{ found: boolean; moodEmoji: string | null }> {
+	const client = db ?? getDb();
+	const normalized = resolveMoodEmoji(moodEmoji);
+
+	const [updated] = await client
+		.update(users)
+		.set({ moodEmoji: normalized })
+		.where(eq(users.id, userId))
+		.returning({ moodEmoji: users.moodEmoji });
+
+	if (!updated) {
+		return { found: false, moodEmoji: null };
+	}
+
+	return { found: true, moodEmoji: resolveMoodEmoji(updated.moodEmoji) };
 }
 
 export async function updateUserThemeConfig(

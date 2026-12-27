@@ -2,18 +2,33 @@
 
 import {
 	type FormEvent,
+	type ReactNode,
 	useCallback,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
+import { getMoodEmojiMeta } from "@/lib/mood/emojis";
 import { THEME_PRESETS, type ThemeConfig } from "@/lib/theme/presets";
 import { type DuePodView, nextView, wrapIndex } from "@/lib/ui/duepod-view";
+import { MobileNowPlayingBar, SidebarAudioDeck } from "./audio-deck";
 import { ClickWheel } from "./click-wheel";
 import { CoursesPanel } from "./courses-panel";
 import { HallOfFameView } from "./hall-of-fame-view";
+import { JukeboxView } from "./jukebox-view";
+import { MoodEmojiPicker } from "./mood-emoji-picker";
+import {
+	AlertIcon,
+	ArchiveBooksIcon,
+	DiscIcon,
+	FloppyIcon,
+	FolderIcon,
+	PdfDocIcon,
+	TrophyIcon,
+} from "./retro-icons";
 import { SyllabusUploader } from "./syllabus-uploader";
+import { useAudioPlayer } from "./use-audio-player";
 import { useDuePodData } from "./use-duepod-data";
 import { WallOfShameView } from "./wall-of-shame-view";
 
@@ -25,19 +40,51 @@ interface DeadlineTrackerProps {
 	savingHandle: boolean;
 	handleError: string | null;
 	onClearHandleError: () => void;
+	savingMood: boolean;
+	moodError: string | null;
 	signingOut: boolean;
 	authError: string | null;
 	onHandleChange: (nextUsername: string) => Promise<boolean>;
+	onMoodChange: (nextEmoji: string | null) => Promise<boolean>;
 	onThemeChange: (next: ThemeConfig) => Promise<void>;
 	onSignOut: () => Promise<void>;
 	onUnauthenticated?: () => void;
 }
 
-const VIEW_META: Record<DuePodView, { label: string; shortLabel: string }> = {
-	shame: { label: "Wall of Shame", shortLabel: "Shame" },
-	fame: { label: "Hall of Fame", shortLabel: "Fame" },
-	courses: { label: "Courses", shortLabel: "Classes" },
-	syllabus: { label: "Syllabus PDF", shortLabel: "PDF" },
+const VIEW_META: Record<
+	DuePodView,
+	{ label: string; shortLabel: string; archiveName: string; icon: ReactNode }
+> = {
+	shame: {
+		label: "Wall of Shame",
+		shortLabel: "Shame",
+		archiveName: "upcoming_trauma.rar",
+		icon: <AlertIcon className="h-3.5 w-3.5 shrink-0" />,
+	},
+	fame: {
+		label: "Hall of Fame",
+		shortLabel: "Fame",
+		archiveName: "survived_trophies.rar",
+		icon: <TrophyIcon className="h-3.5 w-3.5 shrink-0" />,
+	},
+	courses: {
+		label: "Courses",
+		shortLabel: "Class",
+		archiveName: "courses_dir",
+		icon: <FolderIcon className="h-3.5 w-3.5 shrink-0" />,
+	},
+	syllabus: {
+		label: "Syllabus PDF",
+		shortLabel: "PDF",
+		archiveName: "import_syllabus.pdf",
+		icon: <PdfDocIcon className="h-3.5 w-3.5 shrink-0" />,
+	},
+	jukebox: {
+		label: "Jukebox",
+		shortLabel: "MP3",
+		archiveName: "my_playlist.m3u",
+		icon: <DiscIcon className="h-3.5 w-3.5 shrink-0" />,
+	},
 };
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -65,17 +112,23 @@ export function DeadlineTracker({
 	savingHandle,
 	handleError,
 	onClearHandleError,
+	savingMood,
+	moodError,
 	signingOut,
 	authError,
 	onHandleChange,
+	onMoodChange,
 	onThemeChange,
 	onSignOut,
 	onUnauthenticated,
 }: DeadlineTrackerProps) {
 	const data = useDuePodData({ onUnauthenticated });
-	const itemRefs = useRef<Map<string, HTMLLIElement>>(new Map());
+	const player = useAudioPlayer({ onUnauthenticated });
+	const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
 	const [editingHandle, setEditingHandle] = useState(false);
 	const [handleDraft, setHandleDraft] = useState(user.username);
+	const [showHelp, setShowHelp] = useState(false);
+	const moodMeta = getMoodEmojiMeta(user.moodEmoji);
 
 	const openHandleEditor = useCallback(() => {
 		onClearHandleError();
@@ -101,7 +154,7 @@ export function DeadlineTracker({
 	);
 
 	const registerItemRef = useCallback(
-		(id: string, element: HTMLLIElement | null) => {
+		(id: string, element: HTMLElement | null) => {
 			if (element) {
 				itemRefs.current.set(id, element);
 			} else {
@@ -205,141 +258,382 @@ export function DeadlineTracker({
 		fame: data.totalSurvivedCount,
 		courses: data.courses.length,
 		syllabus: 0,
+		jukebox: player.tracks.length,
 	};
 
-	return (
-		<div className="mx-auto flex h-dvh w-full max-w-6xl flex-col overflow-hidden p-2 sm:p-3 md:h-auto md:min-h-dvh md:overflow-visible md:p-6">
-			<h1 className="sr-only">DuePod</h1>
-			<div className="duepod-chassis flex min-h-0 flex-1 flex-col rounded-[2rem] border-2 p-2.5 sm:p-3 md:grid md:grid-cols-[270px_minmax(0,1fr)] md:gap-4 md:rounded-2xl md:p-4">
-				{/* Desktop Sidebar */}
-				<aside className="hidden md:flex md:flex-col md:justify-between md:gap-4 md:rounded-xl md:border md:border-[var(--dp-chassis-edge)] md:bg-[var(--dp-panel)] md:p-4">
-					<div className="space-y-4">
-						<div className="border-b border-[var(--dp-chassis-edge)] pb-3">
-							<p
-								aria-hidden="true"
-								className="font-mono text-2xl font-extrabold tracking-tight text-[var(--dp-ink)]"
-							>
-								Due<span className="text-[var(--dp-accent)]">Pod</span>
-							</p>
-							{editingHandle ? (
-								<form
-									onSubmit={(event) => void submitHandleEditor(event)}
-									className="mt-1.5 space-y-1.5"
-								>
-									<input
-										type="text"
-										aria-label="Handle"
-										value={handleDraft}
-										onChange={(event) => setHandleDraft(event.target.value)}
-										minLength={3}
-										maxLength={24}
-										disabled={savingHandle}
-										placeholder="xX_name_Xx"
-										autoComplete="username"
-										className="duepod-input duepod-focus w-full rounded border px-2 py-1 font-mono text-xs"
-									/>
-									{handleError ? (
-										<p
-											role="alert"
-											className="font-mono text-[10px] text-[var(--dp-danger)]"
-										>
-											{handleError}
-										</p>
-									) : null}
-									<div className="flex gap-1.5">
-										<button
-											type="submit"
-											disabled={savingHandle}
-											className="duepod-btn-primary duepod-focus flex-1 rounded px-2 py-1 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
-										>
-											{savingHandle ? "Saving..." : "Save"}
-										</button>
-										<button
-											type="button"
-											disabled={savingHandle}
-											onClick={cancelHandleEditor}
-											className="duepod-btn-ghost duepod-focus rounded px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
-										>
-											Cancel
-										</button>
-									</div>
-								</form>
-							) : (
-								<div className="mt-1 flex items-center justify-between gap-2">
-									<p className="min-w-0 font-mono text-xs font-bold text-[var(--dp-accent-2)] break-all">
-										{user.username}
-									</p>
-									<button
-										type="button"
-										aria-label="Edit handle"
-										onClick={openHandleEditor}
-										className="duepod-btn-ghost duepod-focus shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider"
-									>
-										Edit
-									</button>
-								</div>
-							)}
-							<p className="mt-0.5 font-mono text-[10px] text-[var(--dp-muted)] break-all">
-								{user.email}
-							</p>
-						</div>
+	const activeMeta = VIEW_META[data.activeView];
 
-						<div className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-lcd-bg)] p-3 space-y-2">
-							<div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-								<span className="text-[var(--dp-muted)]">Mood</span>
-								<span
-									className={
-										data.mood === "Full Panic!!"
-											? "font-bold text-[var(--dp-danger)]"
-											: data.mood === "Sweating"
-												? "font-bold text-[var(--dp-warn)]"
-												: "font-bold text-[var(--dp-ok)]"
-									}
+	return (
+		<div className="mx-auto flex h-dvh w-full max-w-6xl flex-col overflow-hidden p-1.5 sm:p-2 md:h-auto md:min-h-dvh md:overflow-visible md:p-5">
+			{/* Single persistent audio element across all views */}
+			{/* biome-ignore lint/a11y/useMediaCaption: User-uploaded personal MP3 audio tracks do not carry caption files. */}
+			<audio
+				ref={player.audioRef}
+				preload="metadata"
+				onTimeUpdate={(event) =>
+					player.setCurrentTime(event.currentTarget.currentTime)
+				}
+				onLoadedMetadata={(event) =>
+					player.setDuration(event.currentTarget.duration || 0)
+				}
+				onDurationChange={(event) =>
+					player.setDuration(event.currentTarget.duration || 0)
+				}
+				onPlay={() => player.setIsPlaying(true)}
+				onPause={() => player.setIsPlaying(false)}
+				onEnded={player.handleTrackEnded}
+				onError={() => {
+					player.setIsPlaying(false);
+					player.setPlaybackError(
+						"Could not play this audio file. Try re-uploading as a standard MP3.",
+					);
+				}}
+			/>
+
+			<h1 className="sr-only">DuePod</h1>
+
+			{/* Main WinRAR Application Window */}
+			<div className="win-window flex min-h-0 flex-1 flex-col">
+				{/* Title Bar */}
+				<div className="win-titlebar flex shrink-0 items-center justify-between gap-2 px-2 py-1">
+					<div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-bold">
+						<ArchiveBooksIcon className="h-3.5 w-3.5 shrink-0" />
+						<span className="truncate">
+							DuePod v1.1 — [{activeMeta.archiveName}]
+						</span>
+					</div>
+					<div className="flex shrink-0 items-center gap-0.5">
+						<button
+							type="button"
+							aria-label="Keyboard shortcuts help"
+							title="Shortcuts & Help"
+							onClick={() => setShowHelp((prev) => !prev)}
+							className="win-caption-btn duepod-focus flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold"
+						>
+							?
+						</button>
+						<span
+							aria-hidden="true"
+							className="win-caption-btn hidden h-4 w-4 items-center justify-center font-mono text-[9px] font-bold sm:flex"
+						>
+							_
+						</span>
+						<span
+							aria-hidden="true"
+							className="win-caption-btn hidden h-4 w-4 items-center justify-center font-mono text-[9px] font-bold sm:flex"
+						>
+							□
+						</span>
+						<span
+							aria-hidden="true"
+							className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold"
+						>
+							×
+						</span>
+					</div>
+				</div>
+
+				{/* Desktop WinRAR Menu Bar */}
+				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2 py-0.5 font-mono text-[11px] md:flex">
+					<div className="flex items-center gap-1">
+						<button
+							type="button"
+							onClick={() => data.setActiveView("shame")}
+							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
+						>
+							File
+						</button>
+						<button
+							type="button"
+							onClick={() => data.setActiveView("fame")}
+							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
+						>
+							View
+						</button>
+						<button
+							type="button"
+							onClick={() => data.setActiveView("jukebox")}
+							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
+						>
+							Music
+						</button>
+						<a
+							href="/api/calendar/export.ics"
+							download="duepod-deadlines.ics"
+							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
+						>
+							Export
+						</a>
+						<button
+							type="button"
+							onClick={() => setShowHelp((prev) => !prev)}
+							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
+						>
+							Help
+						</button>
+					</div>
+					<span className="text-[10px] text-[var(--dp-muted)]">
+						C:\Users\{user.username}\DuePod\
+					</span>
+				</div>
+
+				{/* Desktop WinRAR Chunky Toolbar */}
+				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2 py-1.5 md:flex">
+					<div className="flex items-center gap-1">
+						{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
+							const active = data.activeView === viewKey;
+							return (
+								<button
+									key={viewKey}
+									type="button"
+									onClick={() => data.setActiveView(viewKey)}
+									className={`win-btn duepod-focus flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase ${
+										active ? "ring-1 ring-[var(--dp-accent)]" : ""
+									}`}
+									aria-pressed={active}
 								>
-									{data.mood} ({data.stressPct}%)
-								</span>
-							</div>
-							<progress
-								className="duepod-battery"
-								data-mood={data.mood}
-								max={100}
-								value={data.stressPct}
-								aria-label={`Sidebar stress level ${data.stressPct} percent`}
+									{VIEW_META[viewKey].icon}
+									<span>{VIEW_META[viewKey].shortLabel}</span>
+								</button>
+							);
+						})}
+						<a
+							href="/api/calendar/export.ics"
+							download="duepod-deadlines.ics"
+							className="win-btn duepod-focus flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase"
+						>
+							<FloppyIcon className="h-3.5 w-3.5 shrink-0" />
+							<span>.ICS</span>
+						</a>
+					</div>
+
+					{/* Quick address bar readout */}
+					<div className="win-sunken flex min-w-0 max-w-xs flex-1 items-center gap-1.5 px-2 py-0.5 font-mono text-[10px] text-[var(--dp-muted)]">
+						<span className="font-bold text-[var(--dp-accent)]">DIR:</span>
+						<span className="truncate text-[var(--dp-ink)]">
+							/{data.activeView}/{activeMeta.archiveName}
+						</span>
+					</div>
+				</div>
+
+				{/* Optional Help Popover Banner */}
+				{showHelp ? (
+					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--dp-ink)]">
+						<span>
+							<strong>Keys:</strong> <kbd className="font-bold">j</kbd>/
+							<kbd className="font-bold">↓</kbd> down &middot;{" "}
+							<kbd className="font-bold">k</kbd>/
+							<kbd className="font-bold">↑</kbd> up &middot;{" "}
+							<kbd className="font-bold">Enter</kbd> toggle survived &middot;
+							Click emoji next to handle for mood status
+						</span>
+						<button
+							type="button"
+							onClick={() => setShowHelp(false)}
+							className="win-btn duepod-focus px-2 py-0.5 text-[10px] font-bold uppercase"
+						>
+							Close
+						</button>
+					</div>
+				) : null}
+
+				{/* Window Body */}
+				<div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:grid md:grid-cols-[268px_minmax(0,1fr)] md:gap-2 md:p-2">
+					{/* Desktop MySpace × WinRAR Sidebar */}
+					<aside className="hidden md:flex md:flex-col md:justify-between md:gap-2">
+						<div className="space-y-2">
+							{/* MySpace Profile Box */}
+							<section
+								aria-label="Profile"
+								className="win-raised p-2 space-y-1.5"
+							>
+								<div className="myspace-banner flex items-center justify-between px-1 pb-1">
+									<span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-accent)]">
+										★ Profile ★
+									</span>
+									<span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase text-[var(--dp-online)]">
+										<span className="duepod-online-dot inline-block h-1.5 w-1.5 rounded-full" />
+										Online Now
+									</span>
+								</div>
+
+								<div className="flex items-start gap-2">
+									<div className="win-sunken flex h-12 w-12 shrink-0 items-center justify-center bg-[var(--dp-lcd-bg)]">
+										<ArchiveBooksIcon className="h-7 w-7" />
+									</div>
+									<div className="min-w-0 flex-1">
+										{editingHandle ? (
+											<form
+												onSubmit={(event) => void submitHandleEditor(event)}
+												className="space-y-1.5"
+											>
+												<input
+													type="text"
+													aria-label="Handle"
+													value={handleDraft}
+													onChange={(event) =>
+														setHandleDraft(event.target.value)
+													}
+													minLength={3}
+													maxLength={24}
+													disabled={savingHandle}
+													placeholder="xX_name_Xx"
+													autoComplete="username"
+													className="duepod-input duepod-focus w-full px-1.5 py-1 font-mono text-xs"
+												/>
+												{handleError ? (
+													<p
+														role="alert"
+														className="font-mono text-[10px] text-[var(--dp-danger)]"
+													>
+														{handleError}
+													</p>
+												) : null}
+												<div className="flex gap-1">
+													<button
+														type="submit"
+														disabled={savingHandle}
+														className="win-btn-accent duepod-focus flex-1 px-2 py-0.5 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+													>
+														{savingHandle ? "Saving..." : "Save"}
+													</button>
+													<button
+														type="button"
+														disabled={savingHandle}
+														onClick={cancelHandleEditor}
+														className="win-btn duepod-focus px-2 py-0.5 font-mono text-[10px] uppercase disabled:opacity-50"
+													>
+														Cancel
+													</button>
+												</div>
+											</form>
+										) : (
+											<>
+												<div className="flex items-center gap-1.5">
+													<p className="min-w-0 truncate font-mono text-xs font-extrabold text-[var(--dp-ink)]">
+														{user.username}
+													</p>
+													<MoodEmojiPicker
+														moodEmoji={user.moodEmoji}
+														saving={savingMood}
+														error={moodError}
+														onSelect={onMoodChange}
+													/>
+												</div>
+												<p className="mt-0.5 truncate font-mono text-[10px] text-[var(--dp-muted)]">
+													{user.email}
+												</p>
+												<div className="mt-1 flex items-center justify-between gap-1">
+													<span className="truncate font-mono text-[10px] text-[var(--dp-accent-2)]">
+														Mood:{" "}
+														{moodMeta ? (
+															<strong className="text-[var(--dp-ink)]">
+																{moodMeta.emoji} {moodMeta.label}
+															</strong>
+														) : (
+															<span className="text-[var(--dp-muted)]">
+																unset
+															</span>
+														)}
+													</span>
+													<button
+														type="button"
+														aria-label="Edit handle"
+														onClick={openHandleEditor}
+														className="win-btn duepod-focus shrink-0 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase"
+													>
+														Edit
+													</button>
+												</div>
+											</>
+										)}
+									</div>
+								</div>
+
+								{/* Stress Meter */}
+								<div className="win-sunken p-2 space-y-1">
+									<div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+										<span className="text-[var(--dp-muted)]">Stress</span>
+										<span
+											className={
+												data.mood === "Full Panic!!"
+													? "font-bold text-[var(--dp-danger)]"
+													: data.mood === "Sweating"
+														? "font-bold text-[var(--dp-warn)]"
+														: "font-bold text-[var(--dp-ok)]"
+											}
+										>
+											{data.mood} ({data.stressPct}%)
+										</span>
+									</div>
+									<progress
+										className="duepod-battery"
+										data-mood={data.mood}
+										max={100}
+										value={data.stressPct}
+										aria-label={`Sidebar stress level ${data.stressPct} percent`}
+									/>
+								</div>
+							</section>
+
+							{/* Archive Folder Navigation */}
+							<nav
+								aria-label="DuePod views"
+								className="win-raised p-1.5 space-y-0.5"
+							>
+								<p className="myspace-banner mb-1 px-1 pb-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-accent-2)]">
+									★ Archives
+								</p>
+								{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
+									const active = data.activeView === viewKey;
+									const count = viewCounts[viewKey];
+									return (
+										<button
+											key={viewKey}
+											type="button"
+											aria-current={active ? "page" : undefined}
+											onClick={() => data.setActiveView(viewKey)}
+											className={`duepod-focus flex w-full items-center justify-between gap-2 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+												active
+													? "duepod-archive-row-selected"
+													: "border border-transparent text-[var(--dp-ink)] hover:bg-[var(--dp-row-hover)]"
+											}`}
+										>
+											<span className="flex min-w-0 items-center gap-1.5">
+												{VIEW_META[viewKey].icon}
+												<span className="truncate">
+													{VIEW_META[viewKey].label}
+												</span>
+											</span>
+											{viewKey !== "syllabus" ? (
+												<span
+													className={`px-1 py-0.5 text-[9px] tabular-nums ${
+														active
+															? "bg-black/25 text-[var(--dp-sel-ink)]"
+															: "bg-[var(--dp-lcd-bg)] text-[var(--dp-muted)]"
+													}`}
+												>
+													{count}
+												</span>
+											) : null}
+										</button>
+									);
+								})}
+							</nav>
+
+							{/* Embedded MySpace/Winamp Mini MP3 Player */}
+							<SidebarAudioDeck
+								player={player}
+								onOpenJukebox={() => data.setActiveView("jukebox")}
 							/>
 						</div>
 
-						<nav aria-label="DuePod views" className="space-y-1.5">
-							{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
-								const active = data.activeView === viewKey;
-								const count = viewCounts[viewKey];
-								return (
-									<button
-										key={viewKey}
-										type="button"
-										aria-current={active ? "page" : undefined}
-										onClick={() => data.setActiveView(viewKey)}
-										className={`duepod-focus flex w-full items-center justify-between rounded-md border px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider transition ${
-											active
-												? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
-												: "border-transparent bg-transparent text-[var(--dp-ink)] hover:border-[var(--dp-chassis-edge)] hover:bg-[var(--dp-lcd-bg)]"
-										}`}
-									>
-										<span>{VIEW_META[viewKey].label}</span>
-										{viewKey !== "syllabus" ? (
-											<span className="rounded bg-[var(--dp-lcd-bg)] px-1.5 py-0.5 text-[10px] text-[var(--dp-muted)]">
-												{count}
-											</span>
-										) : null}
-									</button>
-								);
-							})}
-						</nav>
-
-						<div className="space-y-2 border-t border-[var(--dp-chassis-edge)] pt-3">
+						{/* Skin Presets + Export + Logout */}
+						<div className="win-raised p-2 space-y-1.5">
 							<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-muted)]">
 								Skin Preset
 							</p>
-							<div className="grid grid-cols-3 gap-1.5">
+							<div className="grid grid-cols-3 gap-1">
 								{THEME_PRESETS.map((preset) => {
 									const isActive = themeConfig.preset === preset.id;
 									return (
@@ -355,23 +649,19 @@ export function DeadlineTracker({
 													scanlines: themeConfig.scanlines,
 												})
 											}
-											className={`duepod-focus flex flex-col items-center gap-1 rounded border px-1.5 py-1.5 font-mono text-[9px] font-bold uppercase transition disabled:opacity-50 ${
-												isActive
-													? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-ink)]"
-													: "border-[var(--dp-chassis-edge)] text-[var(--dp-muted)] hover:border-[var(--dp-ink)]"
-											}`}
+											className="win-btn duepod-focus flex flex-col items-center gap-1 px-1 py-1 font-mono text-[9px] font-bold uppercase disabled:opacity-50"
 										>
 											<span
 												aria-hidden="true"
 												data-swatch={preset.id}
-												className="duepod-swatch h-3 w-full rounded-xs"
+												className="duepod-swatch h-2.5 w-full border border-black/60"
 											/>
 											<span>{preset.shortLabel}</span>
 										</button>
 									);
 								})}
 							</div>
-							<label className="flex cursor-pointer items-center justify-between font-mono text-[11px] text-[var(--dp-muted)]">
+							<label className="flex cursor-pointer items-center justify-between font-mono text-[10px] text-[var(--dp-muted)]">
 								<span>LCD scanlines</span>
 								<input
 									type="checkbox"
@@ -394,286 +684,310 @@ export function DeadlineTracker({
 									{themeError}
 								</p>
 							) : null}
-						</div>
-					</div>
-
-					<div className="space-y-3 border-t border-[var(--dp-chassis-edge)] pt-3">
-						<p className="font-mono text-[10px] text-[var(--dp-muted)]">
-							Keys: <kbd className="text-[var(--dp-ink)]">j</kbd>/
-							<kbd className="text-[var(--dp-ink)]">k</kbd> move &middot;{" "}
-							<kbd className="text-[var(--dp-ink)]">Enter</kbd> survive
-						</p>
-						{authError ? (
-							<p
-								role="alert"
-								className="font-mono text-[10px] text-[var(--dp-danger)]"
-							>
-								{authError}
-							</p>
-						) : null}
-						<a
-							href="/api/calendar/export.ics"
-							download="duepod-deadlines.ics"
-							className="duepod-btn-ghost duepod-focus flex w-full items-center justify-center rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider"
-						>
-							Export .ics
-						</a>
-						<button
-							type="button"
-							disabled={signingOut}
-							onClick={() => void onSignOut()}
-							className="duepod-btn-ghost duepod-focus w-full rounded px-3 py-1.5 font-mono text-xs uppercase tracking-wider disabled:opacity-50"
-						>
-							{signingOut ? "Signing out..." : "Sign out"}
-						</button>
-					</div>
-				</aside>
-
-				{/* Mobile Compact Top Status Bar */}
-				<header className="shrink-0 space-y-2 pb-2 md:hidden">
-					<div className="flex items-center justify-between gap-2 px-1">
-						<div className="flex min-w-0 items-center gap-2">
-							<span className="font-mono text-sm font-extrabold tracking-tight text-[var(--dp-ink)]">
-								Due<span className="text-[var(--dp-accent)]">Pod</span>
-							</span>
-							<button
-								type="button"
-								aria-label="Edit handle"
-								onClick={() =>
-									editingHandle ? cancelHandleEditor() : openHandleEditor()
-								}
-								className="duepod-focus min-w-0 truncate rounded px-1 py-0.5 text-left font-mono text-[10px] text-[var(--dp-accent-2)] underline decoration-dotted underline-offset-2"
-							>
-								{user.username}
-							</button>
-						</div>
-
-						<div className="flex shrink-0 items-center gap-1.5">
-							<div className="flex items-center gap-1">
-								{THEME_PRESETS.map((preset) => (
-									<button
-										key={preset.id}
-										type="button"
-										disabled={savingTheme}
-										aria-pressed={themeConfig.preset === preset.id}
-										aria-label={`Switch to ${preset.label} theme`}
-										onClick={() =>
-											void onThemeChange({
-												preset: preset.id,
-												scanlines: themeConfig.scanlines,
-											})
-										}
-										className={`duepod-focus h-5 w-5 rounded-full border p-0.5 ${
-											themeConfig.preset === preset.id
-												? "border-[var(--dp-ink)]"
-												: "border-[var(--dp-chassis-edge)] opacity-70"
-										}`}
-									>
-										<span
-											aria-hidden="true"
-											data-swatch={preset.id}
-											className="duepod-swatch block h-full w-full rounded-full"
-										/>
-									</button>
-								))}
-							</div>
-							<a
-								href="/api/calendar/export.ics"
-								download="duepod-deadlines.ics"
-								aria-label="Export calendar (.ics)"
-								className="duepod-btn-ghost duepod-focus rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase whitespace-nowrap"
-							>
-								.ICS
-							</a>
-							<button
-								type="button"
-								disabled={signingOut}
-								onClick={() => void onSignOut()}
-								className="duepod-btn-ghost duepod-focus rounded px-2 py-0.5 font-mono text-[10px] uppercase"
-							>
-								Out
-							</button>
-						</div>
-					</div>
-
-					{editingHandle ? (
-						<form
-							onSubmit={(event) => void submitHandleEditor(event)}
-							className="space-y-1 px-1"
-						>
-							<div className="flex items-center gap-1.5">
-								<input
-									type="text"
-									aria-label="Handle"
-									value={handleDraft}
-									onChange={(event) => setHandleDraft(event.target.value)}
-									minLength={3}
-									maxLength={24}
-									disabled={savingHandle}
-									placeholder="xX_name_Xx"
-									autoComplete="username"
-									className="duepod-input duepod-focus min-w-0 flex-1 rounded border px-2 py-1 font-mono text-[11px]"
-								/>
-								<button
-									type="submit"
-									disabled={savingHandle}
-									className="duepod-btn-primary duepod-focus shrink-0 rounded px-2 py-1 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
-								>
-									Save
-								</button>
-								<button
-									type="button"
-									disabled={savingHandle}
-									onClick={cancelHandleEditor}
-									className="duepod-btn-ghost duepod-focus shrink-0 rounded px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
-								>
-									Cancel
-								</button>
-							</div>
-							{handleError ? (
+							{authError ? (
 								<p
 									role="alert"
 									className="font-mono text-[10px] text-[var(--dp-danger)]"
 								>
-									{handleError}
+									{authError}
 								</p>
 							) : null}
-						</form>
-					) : null}
-
-					<nav
-						aria-label="Mobile views"
-						className="grid grid-cols-4 gap-1 px-0.5"
-					>
-						{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
-							const active = data.activeView === viewKey;
-							return (
-								<button
-									key={viewKey}
-									type="button"
-									aria-current={active ? "page" : undefined}
-									onClick={() => data.setActiveView(viewKey)}
-									className={`duepod-focus rounded border py-1 font-mono text-[10px] font-bold uppercase tracking-wider ${
-										active
-											? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
-											: "border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] text-[var(--dp-muted)]"
-									}`}
+							<div className="grid grid-cols-2 gap-1 pt-1 border-t border-[var(--dp-chassis-edge)]">
+								<a
+									href="/api/calendar/export.ics"
+									download="duepod-deadlines.ics"
+									className="win-btn duepod-focus flex items-center justify-center px-2 py-1 font-mono text-[10px] font-bold uppercase"
 								>
-									{VIEW_META[viewKey].shortLabel}
+									Export .ics
+								</a>
+								<button
+									type="button"
+									disabled={signingOut}
+									onClick={() => void onSignOut()}
+									className="win-btn duepod-focus px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
+								>
+									{signingOut ? "..." : "Sign out"}
 								</button>
-							);
-						})}
-					</nav>
-				</header>
+							</div>
+						</div>
+					</aside>
 
-				{/* Shared Recessed LCD Viewport */}
-				<main className="duepod-lcd flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl border-2 p-3 sm:p-4 md:min-h-[600px] md:overflow-visible md:p-5">
-					<div className="relative z-20 space-y-4">
-						{authError ? (
-							<p
-								role="alert"
-								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)] md:hidden"
+					{/* Mobile Compact Top Profile & Tabs Header */}
+					<header className="shrink-0 space-y-1.5 md:hidden">
+						<div className="flex items-center justify-between gap-1.5 px-0.5">
+							<div className="flex min-w-0 items-center gap-1">
+								<span className="duepod-online-dot inline-block h-2 w-2 shrink-0 rounded-full" />
+								<button
+									type="button"
+									aria-label="Edit handle"
+									onClick={() =>
+										editingHandle ? cancelHandleEditor() : openHandleEditor()
+									}
+									className="duepod-focus min-w-0 truncate px-0.5 py-0.5 text-left font-mono text-[11px] font-bold text-[var(--dp-ink)] underline decoration-dotted underline-offset-2"
+								>
+									{user.username}
+								</button>
+								<MoodEmojiPicker
+									moodEmoji={user.moodEmoji}
+									saving={savingMood}
+									error={moodError}
+									onSelect={onMoodChange}
+									compact
+								/>
+							</div>
+
+							<div className="flex shrink-0 items-center gap-1">
+								<div className="flex items-center gap-0.5">
+									{THEME_PRESETS.map((preset) => (
+										<button
+											key={preset.id}
+											type="button"
+											disabled={savingTheme}
+											aria-pressed={themeConfig.preset === preset.id}
+											aria-label={`Switch to ${preset.label} theme`}
+											onClick={() =>
+												void onThemeChange({
+													preset: preset.id,
+													scanlines: themeConfig.scanlines,
+												})
+											}
+											className={`duepod-focus h-5 w-5 border p-0.5 ${
+												themeConfig.preset === preset.id
+													? "border-[var(--dp-ink)]"
+													: "border-[var(--dp-chassis-edge)] opacity-70"
+											}`}
+										>
+											<span
+												aria-hidden="true"
+												data-swatch={preset.id}
+												className="duepod-swatch block h-full w-full"
+											/>
+										</button>
+									))}
+								</div>
+								<a
+									href="/api/calendar/export.ics"
+									download="duepod-deadlines.ics"
+									aria-label="Export calendar (.ics)"
+									className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase whitespace-nowrap"
+								>
+									.ICS
+								</a>
+								<button
+									type="button"
+									disabled={signingOut}
+									onClick={() => void onSignOut()}
+									className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] uppercase"
+								>
+									Out
+								</button>
+							</div>
+						</div>
+
+						{editingHandle ? (
+							<form
+								onSubmit={(event) => void submitHandleEditor(event)}
+								className="space-y-1 px-0.5"
 							>
-								{authError}
-							</p>
-						) : null}
-						{themeError ? (
-							<p
-								role="alert"
-								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)] md:hidden"
-							>
-								{themeError}
-							</p>
-						) : null}
-						{data.error ? (
-							<p
-								role="alert"
-								className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
-							>
-								{data.error}
-							</p>
-						) : null}
-						{data.notice ? (
-							<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
-								{data.notice}
-							</output>
-						) : null}
-
-						{data.activeView === "shame" ? (
-							<WallOfShameView
-								items={data.partitioned.shame}
-								courses={data.courses}
-								courseFilter={data.courseFilter}
-								onCourseFilterChange={data.setCourseFilter}
-								overdueCount={data.partitioned.overdueCount}
-								mood={data.mood}
-								stressPct={data.stressPct}
-								loading={data.loadingDeadlines}
-								submitting={data.submittingDeadline}
-								busyDeadlineId={data.busyDeadlineId}
-								selectedDeadlineId={data.selectedDeadlineId}
-								onSelectDeadline={data.setSelectedDeadlineId}
-								onCreateDeadline={data.createDeadline}
-								onToggleStatus={data.toggleDeadlineStatus}
-								onDeleteDeadline={data.deleteDeadline}
-								registerItemRef={registerItemRef}
-							/>
+								<div className="flex items-center gap-1">
+									<input
+										type="text"
+										aria-label="Handle"
+										value={handleDraft}
+										onChange={(event) => setHandleDraft(event.target.value)}
+										minLength={3}
+										maxLength={24}
+										disabled={savingHandle}
+										placeholder="xX_name_Xx"
+										autoComplete="username"
+										className="duepod-input duepod-focus min-w-0 flex-1 px-2 py-1 font-mono text-[11px]"
+									/>
+									<button
+										type="submit"
+										disabled={savingHandle}
+										className="win-btn-accent duepod-focus shrink-0 px-2 py-1 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+									>
+										Save
+									</button>
+									<button
+										type="button"
+										disabled={savingHandle}
+										onClick={cancelHandleEditor}
+										className="win-btn duepod-focus shrink-0 px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
+									>
+										Cancel
+									</button>
+								</div>
+								{handleError ? (
+									<p
+										role="alert"
+										className="font-mono text-[10px] text-[var(--dp-danger)]"
+									>
+										{handleError}
+									</p>
+								) : null}
+							</form>
 						) : null}
 
-						{data.activeView === "fame" ? (
-							<HallOfFameView
-								items={data.partitioned.fame}
-								stats={data.partitioned.fameStats}
-								courses={data.courses}
-								courseFilter={data.courseFilter}
-								onCourseFilterChange={data.setCourseFilter}
-								loading={data.loadingDeadlines}
-								busyDeadlineId={data.busyDeadlineId}
-								selectedDeadlineId={data.selectedDeadlineId}
-								onSelectDeadline={data.setSelectedDeadlineId}
-								onToggleStatus={data.toggleDeadlineStatus}
-								onDeleteDeadline={data.deleteDeadline}
-								registerItemRef={registerItemRef}
-							/>
-						) : null}
+						<nav aria-label="Mobile views" className="grid grid-cols-5 gap-1">
+							{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
+								const active = data.activeView === viewKey;
+								return (
+									<button
+										key={viewKey}
+										type="button"
+										aria-current={active ? "page" : undefined}
+										onClick={() => data.setActiveView(viewKey)}
+										className="win-btn duepod-focus py-1 font-mono text-[9px] font-bold uppercase tracking-wider"
+									>
+										{VIEW_META[viewKey].shortLabel}
+									</button>
+								);
+							})}
+						</nav>
+					</header>
 
-						{data.activeView === "courses" ? (
-							<CoursesPanel
-								courses={data.courses}
-								loading={data.loadingCourses}
-								creating={data.creatingCourse}
-								busyCourseId={data.busyCourseId}
-								onCreateCourse={data.createCourse}
-								onUpdateCourse={data.updateCourse}
-								onDeleteCourse={data.deleteCourse}
-							/>
-						) : null}
+					{/* Main Recessed LCD Archive Viewport */}
+					<main className="duepod-lcd flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 sm:p-3 md:min-h-[600px] md:overflow-visible md:p-4">
+						<div className="relative z-20 space-y-3">
+							{authError ? (
+								<p
+									role="alert"
+									className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)] md:hidden"
+								>
+									{authError}
+								</p>
+							) : null}
+							{themeError ? (
+								<p
+									role="alert"
+									className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)] md:hidden"
+								>
+									{themeError}
+								</p>
+							) : null}
+							{data.error ? (
+								<p
+									role="alert"
+									className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
+								>
+									{data.error}
+								</p>
+							) : null}
+							{data.notice ? (
+								<output className="block border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-ok)]">
+									{data.notice}
+								</output>
+							) : null}
 
-						{data.activeView === "syllabus" ? (
-							<SyllabusUploader
-								courses={data.courses}
-								onBatchCreated={() => {
-									void data.loadDeadlines();
-									data.setActiveView("shame");
-								}}
-								onUnauthenticated={onUnauthenticated}
-							/>
-						) : null}
-					</div>
-				</main>
+							{data.activeView === "shame" ? (
+								<WallOfShameView
+									items={data.partitioned.shame}
+									courses={data.courses}
+									courseFilter={data.courseFilter}
+									onCourseFilterChange={data.setCourseFilter}
+									overdueCount={data.partitioned.overdueCount}
+									mood={data.mood}
+									stressPct={data.stressPct}
+									loading={data.loadingDeadlines}
+									submitting={data.submittingDeadline}
+									busyDeadlineId={data.busyDeadlineId}
+									selectedDeadlineId={data.selectedDeadlineId}
+									onSelectDeadline={data.setSelectedDeadlineId}
+									onCreateDeadline={data.createDeadline}
+									onToggleStatus={data.toggleDeadlineStatus}
+									onDeleteDeadline={data.deleteDeadline}
+									registerItemRef={registerItemRef}
+								/>
+							) : null}
 
-				{/* Mobile Tactile Click-Wheel */}
-				<ClickWheel
-					onMenu={() => data.setActiveView((current) => nextView(current, 1))}
-					onPrev={() => stepSelection(-1)}
-					onNext={() => stepSelection(1)}
-					onSelect={handleSelectAction}
-					onSurviveOrSwitch={handleBottomWheelAction}
-					onStep={stepSelection}
-					bottomLabel={wheelBottomLabel}
-					selectLabel={wheelSelectLabel}
-					disabled={isDeadlineView && !selectedItem}
-				/>
+							{data.activeView === "fame" ? (
+								<HallOfFameView
+									items={data.partitioned.fame}
+									stats={data.partitioned.fameStats}
+									courses={data.courses}
+									courseFilter={data.courseFilter}
+									onCourseFilterChange={data.setCourseFilter}
+									loading={data.loadingDeadlines}
+									busyDeadlineId={data.busyDeadlineId}
+									selectedDeadlineId={data.selectedDeadlineId}
+									onSelectDeadline={data.setSelectedDeadlineId}
+									onToggleStatus={data.toggleDeadlineStatus}
+									onDeleteDeadline={data.deleteDeadline}
+									registerItemRef={registerItemRef}
+								/>
+							) : null}
+
+							{data.activeView === "courses" ? (
+								<CoursesPanel
+									courses={data.courses}
+									loading={data.loadingCourses}
+									creating={data.creatingCourse}
+									busyCourseId={data.busyCourseId}
+									onCreateCourse={data.createCourse}
+									onUpdateCourse={data.updateCourse}
+									onDeleteCourse={data.deleteCourse}
+								/>
+							) : null}
+
+							{data.activeView === "syllabus" ? (
+								<SyllabusUploader
+									courses={data.courses}
+									onBatchCreated={() => {
+										void data.loadDeadlines();
+										data.setActiveView("shame");
+									}}
+									onUnauthenticated={onUnauthenticated}
+								/>
+							) : null}
+
+							{data.activeView === "jukebox" ? (
+								<JukeboxView player={player} />
+							) : null}
+						</div>
+					</main>
+
+					{/* Mobile Docked Now Playing Bar */}
+					<MobileNowPlayingBar
+						player={player}
+						onOpenJukebox={() => data.setActiveView("jukebox")}
+					/>
+
+					{/* Mobile Tactile Click-Wheel */}
+					<ClickWheel
+						onMenu={() => data.setActiveView((current) => nextView(current, 1))}
+						onPrev={() => stepSelection(-1)}
+						onNext={() => stepSelection(1)}
+						onSelect={handleSelectAction}
+						onSurviveOrSwitch={handleBottomWheelAction}
+						onStep={stepSelection}
+						bottomLabel={wheelBottomLabel}
+						selectLabel={wheelSelectLabel}
+						disabled={isDeadlineView && !selectedItem}
+					/>
+				</div>
+
+				{/* Desktop WinRAR Bottom Status Bar */}
+				<footer className="hidden shrink-0 items-center gap-1 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-chassis)] px-2 py-1 font-mono text-[10px] text-[var(--dp-muted)] md:flex">
+					<span className="win-status-pane px-2 py-0.5 tabular-nums text-[var(--dp-ink)]">
+						{data.totalUpcomingCount} upcoming
+					</span>
+					<span className="win-status-pane px-2 py-0.5 tabular-nums text-[var(--dp-ok)]">
+						{data.totalSurvivedCount} survived
+					</span>
+					<span className="win-status-pane px-2 py-0.5 tabular-nums">
+						Mood: {data.mood} ({data.stressPct}%)
+					</span>
+					<span className="win-status-pane min-w-0 flex-1 truncate px-2 py-0.5 text-[var(--dp-accent-2)]">
+						{player.currentTrack
+							? `${player.isPlaying ? "♫ Playing:" : "♪ Loaded:"} ${player.currentTrack.title}`
+							: "♫ Jukebox idle"}
+					</span>
+					<span className="win-status-pane inline-flex items-center gap-1 px-2 py-0.5 text-[var(--dp-online)]">
+						<span className="duepod-online-dot inline-block h-1.5 w-1.5 rounded-full" />
+						ONLINE
+					</span>
+				</footer>
 			</div>
 		</div>
 	);

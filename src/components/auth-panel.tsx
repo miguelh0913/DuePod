@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
+import { ArchiveBooksIcon, DiscIcon } from "./retro-icons";
 
 interface AuthPanelProps {
 	onAuthenticated: (user: AuthUserDTO) => void;
@@ -82,38 +83,80 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 	return (
 		<section
 			aria-labelledby="auth-heading"
-			className="duepod-chassis w-full max-w-sm rounded-[2rem] border-2 p-5"
+			className="win-window w-full max-w-md"
 		>
-			<div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-[var(--dp-muted)]">
-				<span className="font-bold text-[var(--dp-accent)]">
-					DuePod {"//"} v1.0
-				</span>
-				<span>LOCKED</span>
+			{/* WinRAR Title Bar */}
+			<div className="win-titlebar flex items-center justify-between px-2 py-1">
+				<div className="flex items-center gap-1.5 font-mono text-[11px] font-bold">
+					<ArchiveBooksIcon className="h-3.5 w-3.5" />
+					<span>DuePod v1.1 — [Sign In Required]</span>
+				</div>
+				<div aria-hidden="true" className="flex items-center gap-0.5">
+					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
+						_
+					</span>
+					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
+						□
+					</span>
+					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
+						×
+					</span>
+				</div>
 			</div>
 
-			<div className="duepod-lcd rounded-xl border-2 p-4">
-				<div className="relative z-20 space-y-4">
-					<div className="border-b border-[var(--dp-chassis-edge)] pb-3">
-						<h1 className="font-mono text-xl font-extrabold tracking-tight text-[var(--dp-ink)]">
-							Due<span className="text-[var(--dp-accent)]">Pod</span>
-						</h1>
-						<h2
-							id="auth-heading"
-							className="mt-1 font-mono text-xs uppercase tracking-wider text-[var(--dp-muted)]"
-						>
-							Sign in with your .edu email
-						</h2>
+			{/* Decorative menu bar */}
+			<div
+				aria-hidden="true"
+				className="flex gap-3 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--dp-muted)]"
+			>
+				<span>File</span>
+				<span>Auth</span>
+				<span>Skins</span>
+				<span>Help</span>
+			</div>
+
+			<div className="p-3 space-y-3">
+				{/* MySpace Welcome Banner */}
+				<div className="duepod-lcd p-3">
+					<div className="relative z-20 flex items-center gap-3">
+						<div className="win-raised flex h-12 w-12 shrink-0 items-center justify-center bg-[var(--dp-panel)]">
+							<DiscIcon className="h-8 w-8" />
+						</div>
+						<div className="min-w-0">
+							<h1 className="font-mono text-xl font-extrabold tracking-tight text-[var(--dp-ink)] leading-tight">
+								Due<span className="text-[var(--dp-accent)]">Pod</span>{" "}
+								<span className="text-[10px] font-normal text-[var(--dp-accent-2)]">
+									*.rar
+								</span>
+							</h1>
+							<p className="font-mono text-[10px] text-[var(--dp-muted)]">
+								syllabus parser &middot; deadline archive &middot; mp3 jukebox
+							</p>
+							<div className="mt-1 inline-flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase text-[var(--dp-online)]">
+								<span className="duepod-online-dot inline-block h-2 w-2 rounded-full" />
+								<span>Campus Auth Online</span>
+							</div>
+						</div>
 					</div>
+				</div>
+
+				<div className="win-sunken p-3 space-y-3">
+					<h2
+						id="auth-heading"
+						className="myspace-banner pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+					>
+						★ Sign in with your .edu email
+					</h2>
 
 					{message ? (
-						<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
+						<output className="block border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-2.5 py-2 font-mono text-xs text-[var(--dp-ok)]">
 							{message}
 						</output>
 					) : null}
 					{error ? (
 						<p
 							role="alert"
-							className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+							className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-2 font-mono text-xs text-[var(--dp-danger)]"
 						>
 							{error}
 						</p>
@@ -121,10 +164,10 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
 					{step === "email" ? (
 						<form onSubmit={handleRequestCode} className="space-y-3">
-							<div className="space-y-1.5">
+							<div className="space-y-1">
 								<label
 									htmlFor="auth-email"
-									className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+									className="block font-mono text-[10px] uppercase tracking-wider text-[var(--dp-muted)]"
 								>
 									Campus email (.edu)
 								</label>
@@ -137,13 +180,13 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 									value={email}
 									onChange={(event) => setEmail(event.target.value)}
 									placeholder="you@university.edu"
-									className="duepod-input w-full rounded-md px-3 py-2 font-mono text-sm placeholder:text-[var(--dp-muted)]/60"
+									className="duepod-input w-full px-2.5 py-2 font-mono text-sm placeholder:text-[var(--dp-muted)]/60"
 								/>
 							</div>
 							<button
 								type="submit"
 								disabled={busy}
-								className="duepod-btn-primary duepod-focus w-full rounded-md px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
+								className="win-btn-accent duepod-focus w-full px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 							>
 								{busy ? "Sending..." : "Send verification code"}
 							</button>
@@ -152,14 +195,14 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 						<form onSubmit={handleVerifyCode} className="space-y-3">
 							<p className="font-mono text-xs text-[var(--dp-muted)]">
 								UNLOCKING{" "}
-								<strong className="text-[var(--dp-ink)] break-all">
+								<strong className="break-all text-[var(--dp-ink)]">
 									{email}
 								</strong>
 							</p>
-							<div className="space-y-1.5">
+							<div className="space-y-1">
 								<label
 									htmlFor="auth-code"
-									className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+									className="block font-mono text-[10px] uppercase tracking-wider text-[var(--dp-muted)]"
 								>
 									6-digit code
 								</label>
@@ -175,14 +218,14 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 									value={code}
 									onChange={(event) => setCode(event.target.value)}
 									placeholder="000000"
-									className="duepod-input w-full rounded-md px-3 py-2 text-center font-mono text-lg font-bold tracking-[0.4em]"
+									className="duepod-input w-full px-3 py-2 text-center font-mono text-lg font-bold tracking-[0.4em]"
 								/>
 							</div>
 							<div className="flex flex-col gap-2">
 								<button
 									type="submit"
 									disabled={busy}
-									className="duepod-btn-primary duepod-focus w-full rounded-md px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
+									className="win-btn-accent duepod-focus w-full px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 								>
 									{busy ? "Verifying..." : "Verify and sign in"}
 								</button>
@@ -195,7 +238,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 										setMessage(null);
 										setError(null);
 									}}
-									className="duepod-btn-ghost duepod-focus w-full rounded-md px-3 py-2 font-mono text-[11px] uppercase tracking-wider transition disabled:opacity-50"
+									className="win-btn duepod-focus w-full px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider disabled:opacity-50"
 								>
 									Change email
 								</button>
@@ -205,10 +248,14 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 				</div>
 			</div>
 
-			<div aria-hidden="true" className="mt-5 flex items-center justify-center">
-				<div className="duepod-wheel flex h-24 w-24 items-center justify-center rounded-full border-2 opacity-75">
-					<div className="duepod-wheel-center h-9 w-9 rounded-full border" />
-				</div>
+			{/* WinRAR bottom status bar */}
+			<div className="flex items-center justify-between gap-1.5 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-chassis)] px-2 py-1 font-mono text-[10px] text-[var(--dp-muted)]">
+				<span className="win-status-pane flex-1 px-1.5 py-0.5">
+					Ready to unpack semester.
+				</span>
+				<span className="win-status-pane px-1.5 py-0.5 text-[var(--dp-accent-2)]">
+					LOCKED
+				</span>
 			</div>
 		</section>
 	);

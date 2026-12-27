@@ -1,6 +1,12 @@
 import type { DeadlineDTO } from "@/lib/deadlines/validation";
 
-export const DUEPOD_VIEWS = ["shame", "fame", "courses", "syllabus"] as const;
+export const DUEPOD_VIEWS = [
+	"shame",
+	"fame",
+	"courses",
+	"syllabus",
+	"jukebox",
+] as const;
 export type DuePodView = (typeof DUEPOD_VIEWS)[number];
 
 export const ALL_COURSES_FILTER = "all" as const;

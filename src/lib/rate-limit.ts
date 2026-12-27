@@ -17,6 +17,7 @@ export type RateLimiterName =
 	| "userWrite"
 	| "logout"
 	| "syllabusBurst"
+	| "trackUpload"
 	| "calendarExport";
 
 export type RateLimitFailureMode = "closed" | "open";
@@ -75,6 +76,13 @@ export const RATE_LIMIT_SPECS: Record<RateLimiterName, LimiterSpec> = {
 	syllabusBurst: {
 		prefix: "duepod:rl:syllabus-burst",
 		limit: 10,
+		windowMs: 10 * 60 * 1000,
+		windowDuration: "10 m",
+		failureMode: "closed",
+	},
+	trackUpload: {
+		prefix: "duepod:rl:track-upload",
+		limit: 15,
 		windowMs: 10 * 60 * 1000,
 		windowDuration: "10 m",
 		failureMode: "closed",

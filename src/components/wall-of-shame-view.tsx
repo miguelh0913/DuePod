@@ -13,6 +13,7 @@ import {
 	formatWeight,
 	type ShameDeadlineItem,
 } from "@/lib/ui/duepod-view";
+import { AlertIcon } from "./retro-icons";
 import type { CreateDeadlinePayload } from "./use-duepod-data";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
@@ -33,7 +34,7 @@ interface WallOfShameViewProps {
 	onCreateDeadline: (payload: CreateDeadlinePayload) => Promise<boolean>;
 	onToggleStatus: (deadline: DeadlineDTO) => Promise<boolean>;
 	onDeleteDeadline: (deadlineId: string) => Promise<boolean>;
-	registerItemRef: (id: string, element: HTMLLIElement | null) => void;
+	registerItemRef: (id: string, element: HTMLElement | null) => void;
 }
 
 export function WallOfShameView({
@@ -126,42 +127,46 @@ export function WallOfShameView({
 				: "text-[var(--dp-ok)] border-[var(--dp-ok)] bg-[var(--dp-ok-soft)]";
 
 	return (
-		<section aria-labelledby="wall-of-shame-heading" className="space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--dp-chassis-edge)] pb-2">
-				<div>
-					<h2
-						id="wall-of-shame-heading"
-						className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
-					>
-						Wall of Shame
-					</h2>
-					<p className="font-mono text-[11px] text-[var(--dp-muted)]">
-						{items.length} upcoming
-						{overdueCount > 0 ? (
-							<span className="ml-1.5 font-bold text-[var(--dp-danger)]">
-								({overdueCount} overdue)
-							</span>
-						) : null}
-					</p>
+		<section aria-labelledby="wall-of-shame-heading" className="space-y-3">
+			<div className="myspace-banner flex flex-wrap items-center justify-between gap-2 pb-1.5">
+				<div className="flex items-center gap-2">
+					<AlertIcon className="h-4 w-4" />
+					<div>
+						<h2
+							id="wall-of-shame-heading"
+							className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+						>
+							Wall of Shame
+						</h2>
+						<p className="font-mono text-[10px] text-[var(--dp-muted)]">
+							{items.length} upcoming
+							{overdueCount > 0 ? (
+								<span className="ml-1.5 font-bold text-[var(--dp-danger)]">
+									({overdueCount} overdue)
+								</span>
+							) : null}
+						</p>
+					</div>
 				</div>
 
 				<button
 					type="button"
 					aria-expanded={showAddForm}
 					onClick={() => setShowAddForm((open) => !open)}
-					className="duepod-btn-primary duepod-focus rounded px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider"
+					className="win-btn-accent duepod-focus px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider"
 				>
 					{showAddForm ? "Close form" : "+ Add deadline"}
 				</button>
 			</div>
 
-			<div className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] p-3 space-y-2">
-				<div className="flex items-center justify-between gap-2 font-mono text-xs">
+			{/* WinRAR Mood Engine Gauge */}
+			<div className="win-raised p-2 space-y-1.5">
+				<div className="flex items-center justify-between gap-2 font-mono text-[11px]">
 					<span className="uppercase tracking-wider text-[var(--dp-muted)]">
 						Mood Engine
 					</span>
 					<span
-						className={`rounded border px-2 py-0.5 text-[11px] font-bold uppercase ${moodToneClass}`}
+						className={`border px-1.5 py-0.5 text-[10px] font-bold uppercase tabular-nums ${moodToneClass}`}
 					>
 						{mood} &middot; {stressPct}%
 					</span>
@@ -179,24 +184,24 @@ export function WallOfShameView({
 				<form
 					onSubmit={handleSubmit}
 					aria-labelledby="new-deadline-heading"
-					className="rounded-lg border border-[var(--dp-accent)]/60 bg-[var(--dp-panel)] p-3 space-y-3"
+					className="win-raised p-3 space-y-2.5"
 				>
 					<h3
 						id="new-deadline-heading"
-						className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+						className="myspace-banner pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--dp-accent)]"
 					>
-						Add manual deadline
+						+ Add manual deadline
 					</h3>
 					{formError ? (
 						<p
 							role="alert"
-							className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
+							className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
 						>
 							{formError}
 						</p>
 					) : null}
 
-					<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+					<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
 						<div className="space-y-1 sm:col-span-2">
 							<label
 								htmlFor="deadline-title"
@@ -213,7 +218,7 @@ export function WallOfShameView({
 								value={title}
 								onChange={(event) => setTitle(event.target.value)}
 								placeholder="Organic Chemistry Midterm"
-								className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+								className="duepod-input w-full px-2 py-1 font-mono text-xs"
 							/>
 						</div>
 
@@ -230,7 +235,7 @@ export function WallOfShameView({
 								required={courses.length > 0}
 								value={courseId}
 								onChange={(event) => setCourseId(event.target.value)}
-								className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+								className="duepod-input w-full px-2 py-1 font-mono text-xs"
 							>
 								{courses.length === 0 ? (
 									<option value="">No courses</option>
@@ -258,7 +263,7 @@ export function WallOfShameView({
 								onChange={(event) =>
 									setType(event.target.value as DeadlineType)
 								}
-								className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+								className="duepod-input w-full px-2 py-1 font-mono text-xs"
 							>
 								{DEADLINE_TYPES.map((option) => (
 									<option key={option} value={option}>
@@ -282,7 +287,7 @@ export function WallOfShameView({
 								required
 								value={dueAtLocal}
 								onChange={(event) => setDueAtLocal(event.target.value)}
-								className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+								className="duepod-input w-full px-2 py-1 font-mono text-xs"
 							/>
 						</div>
 
@@ -303,7 +308,7 @@ export function WallOfShameView({
 								step="any"
 								value={weightPct}
 								onChange={(event) => setWeightPct(event.target.value)}
-								className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+								className="duepod-input w-full px-2 py-1 font-mono text-xs"
 							/>
 						</div>
 					</div>
@@ -311,120 +316,176 @@ export function WallOfShameView({
 					<button
 						type="submit"
 						disabled={submitting || courses.length === 0}
-						className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+						className="win-btn-accent duepod-focus px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 					>
 						{submitting ? "Saving..." : "Create deadline"}
 					</button>
 				</form>
 			) : null}
 
-			<div className="flex flex-wrap items-center gap-2">
-				<label
-					htmlFor="shame-course-filter"
-					className="font-mono text-[10px] uppercase tracking-wider text-[var(--dp-muted)]"
-				>
-					Filter:
-				</label>
-				<select
-					id="shame-course-filter"
-					value={courseFilter}
-					onChange={(event) => onCourseFilterChange(event.target.value)}
-					className="duepod-input rounded px-2 py-1 font-mono text-xs"
-				>
-					<option value={ALL_COURSES_FILTER}>All courses</option>
-					{courses.map((course) => (
-						<option key={course.id} value={course.id}>
-							{course.code}
-						</option>
-					))}
-				</select>
+			{/* Filter Bar */}
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-1.5">
+					<label
+						htmlFor="shame-course-filter"
+						className="font-mono text-[10px] uppercase tracking-wider text-[var(--dp-muted)]"
+					>
+						Filter:
+					</label>
+					<select
+						id="shame-course-filter"
+						value={courseFilter}
+						onChange={(event) => onCourseFilterChange(event.target.value)}
+						className="duepod-input px-2 py-1 font-mono text-xs"
+					>
+						<option value={ALL_COURSES_FILTER}>All courses</option>
+						{courses.map((course) => (
+							<option key={course.id} value={course.id}>
+								{course.code}
+							</option>
+						))}
+					</select>
+				</div>
+				<span className="hidden font-mono text-[10px] text-[var(--dp-muted)] md:inline">
+					j/k move &middot; Enter survive
+				</span>
 			</div>
 
-			{loading ? (
-				<p className="font-mono text-xs text-[var(--dp-muted)]">
-					Loading deadlines...
-				</p>
-			) : items.length === 0 ? (
-				<div className="rounded-lg border border-dashed border-[var(--dp-chassis-edge)] p-5 text-center font-mono">
-					<p className="text-xs font-bold text-[var(--dp-ok)]">
-						ALL CLEAR {"//"} ZERO UPCOMING TRAUMA
-					</p>
-					<p className="mt-1 text-[11px] text-[var(--dp-muted)]">
-						Add a deadline manually or import a syllabus PDF.
-					</p>
+			{/* WinRAR Archive Directory View */}
+			<div className="win-sunken">
+				{/* Desktop Column Headers */}
+				<div
+					aria-hidden="true"
+					className="hidden items-center font-mono text-[10px] font-bold uppercase md:grid md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8.5rem_7.5rem]"
+				>
+					<span className="win-col-hdr px-1.5 py-1 text-center">#</span>
+					<span className="win-col-hdr px-2 py-1">Course</span>
+					<span className="win-col-hdr px-2 py-1">Assignment</span>
+					<span className="win-col-hdr px-2 py-1">Type</span>
+					<span className="win-col-hdr px-2 py-1 text-right">Wt.</span>
+					<span className="win-col-hdr px-2 py-1">Due</span>
+					<span className="win-col-hdr px-2 py-1 text-center">Actions</span>
 				</div>
-			) : (
-				<ul className="space-y-2" aria-label="Upcoming and overdue deadlines">
-					{items.map((deadline, index) => {
-						const isBusy = busyDeadlineId === deadline.id;
-						const isSelected = selectedDeadlineId === deadline.id;
-						const trackNum = String(index + 1).padStart(2, "0");
 
-						return (
-							<li
-								key={deadline.id}
-								ref={(element) => registerItemRef(deadline.id, element)}
-								aria-current={isSelected ? "true" : undefined}
-								className={`rounded-lg border p-3 transition ${
-									isSelected
-										? "border-[var(--dp-accent)] bg-[var(--dp-accent-soft)]"
-										: deadline.isOverdue
-											? "border-[var(--dp-danger)]/70 bg-[var(--dp-danger-soft)]"
-											: "border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)]"
-								}`}
-							>
-								<div className="flex flex-wrap items-start justify-between gap-2">
+				{loading ? (
+					<p className="p-4 font-mono text-xs text-[var(--dp-muted)]">
+						Reading archive entries...
+					</p>
+				) : items.length === 0 ? (
+					<div className="p-6 text-center font-mono">
+						<p className="text-xs font-bold text-[var(--dp-ok)]">
+							ALL CLEAR {"//"} ZERO UPCOMING TRAUMA
+						</p>
+						<p className="mt-1 text-[11px] text-[var(--dp-muted)]">
+							Click <strong>+ Add deadline</strong> or import a syllabus PDF.
+						</p>
+					</div>
+				) : (
+					<ul aria-label="Upcoming and overdue deadlines">
+						{items.map((deadline, index) => {
+							const isBusy = busyDeadlineId === deadline.id;
+							const isSelected = selectedDeadlineId === deadline.id;
+							const trackNum = String(index + 1).padStart(2, "0");
+
+							const rowClass = isSelected
+								? "duepod-archive-row-selected"
+								: deadline.isOverdue
+									? "bg-[var(--dp-danger-soft)] hover:bg-[var(--dp-row-hover)]"
+									: index % 2 === 1
+										? "bg-[var(--dp-row-alt)] hover:bg-[var(--dp-row-hover)]"
+										: "bg-[var(--dp-panel)] hover:bg-[var(--dp-row-hover)]";
+
+							return (
+								<li
+									key={deadline.id}
+									ref={(element) => registerItemRef(deadline.id, element)}
+									aria-current={isSelected ? "true" : undefined}
+									className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-[var(--dp-chassis-edge)]/40 p-2 font-mono text-xs transition md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8.5rem_7.5rem] md:gap-0 md:p-0 ${rowClass}`}
+								>
+									{/* Track # */}
+									<span className="hidden px-1.5 py-2 text-center text-[10px] font-bold tabular-nums md:block">
+										{trackNum}
+									</span>
+
+									{/* Course (desktop column) */}
+									<span className="hidden truncate px-2 py-2 text-[10px] font-bold uppercase md:block">
+										{deadline.courseCode}
+									</span>
+
+									{/* Title + compact mobile metadata */}
 									<button
 										type="button"
 										onClick={() => onSelectDeadline(deadline.id)}
-										className="duepod-focus min-w-0 flex-1 text-left"
+										className="duepod-focus min-w-0 text-left md:px-2 md:py-2"
 									>
-										<div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider">
-											<span className="text-[var(--dp-accent)] font-bold">
-												{trackNum}
-											</span>
-											<span className="rounded border border-[var(--dp-chassis-edge)] bg-[var(--dp-lcd-bg)] px-1.5 py-0.5 text-[var(--dp-ink)]">
+										<div className="mb-1 flex flex-wrap items-center gap-1 text-[9px] uppercase tracking-wider md:hidden">
+											<span className="font-bold tabular-nums">{trackNum}</span>
+											<span className="border border-current/40 px-1 py-0.5 font-bold">
 												{deadline.courseCode}
 											</span>
-											<span className="rounded border border-[var(--dp-chassis-edge)] px-1.5 py-0.5 text-[var(--dp-muted)]">
+											<span className="border border-current/30 px-1 py-0.5">
 												{deadline.type}
 											</span>
-											<span className="rounded border border-[var(--dp-accent-2)]/60 px-1.5 py-0.5 font-bold text-[var(--dp-accent-2)]">
+											<span className="border border-current/40 px-1 py-0.5 font-bold tabular-nums">
 												{formatWeight(deadline.weightPct)}
 											</span>
-											{deadline.isOverdue ? (
-												<span className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger)] px-1.5 py-0.5 font-bold text-black">
-													OVERDUE
-												</span>
-											) : null}
 										</div>
-										<p className="mt-1.5 font-mono text-sm font-bold text-[var(--dp-ink)] break-words">
+										<span className="block break-words font-bold md:truncate">
 											{deadline.title}
-										</p>
-										<p className="mt-0.5 font-mono text-[11px] text-[var(--dp-muted)]">
-											Due{" "}
+										</span>
+										{deadline.isOverdue ? (
+											<span
+												className={`text-[9px] font-bold uppercase ${
+													isSelected ? "underline" : "text-[var(--dp-danger)]"
+												}`}
+											>
+												OVERDUE
+											</span>
+										) : null}
+										<span className="mt-0.5 block text-[10px] opacity-85 md:hidden">
 											<time dateTime={deadline.dueAt}>
 												{new Date(deadline.dueAt).toLocaleString()}
 											</time>{" "}
-											<span
-												className={
-													deadline.isOverdue
-														? "font-bold text-[var(--dp-danger)]"
-														: "text-[var(--dp-accent-2)]"
-												}
-											>
-												({formatRelativeDue(deadline.dueAt)})
-											</span>
-										</p>
+											({formatRelativeDue(deadline.dueAt)})
+										</span>
 									</button>
 
-									<div className="flex shrink-0 gap-1.5">
+									{/* Type (desktop column) */}
+									<span className="hidden px-2 py-2 text-[10px] uppercase opacity-80 md:block">
+										{deadline.type}
+									</span>
+
+									{/* Weight (desktop column) */}
+									<span className="hidden px-2 py-2 text-right text-[11px] font-bold tabular-nums md:block">
+										{formatWeight(deadline.weightPct)}
+									</span>
+
+									{/* Due (desktop column) */}
+									<div className="hidden px-2 py-1.5 text-[10px] leading-tight md:block">
+										<time dateTime={deadline.dueAt} className="block truncate">
+											{new Date(deadline.dueAt).toLocaleDateString()}
+										</time>
+										<span
+											className={
+												isSelected
+													? "font-bold"
+													: deadline.isOverdue
+														? "font-bold text-[var(--dp-danger)]"
+														: "text-[var(--dp-accent-2)]"
+											}
+										>
+											{formatRelativeDue(deadline.dueAt)}
+										</span>
+									</div>
+
+									{/* Actions (single DOM copy!) */}
+									<div className="flex shrink-0 items-center justify-center gap-1 self-start md:self-center md:px-1.5 md:py-1">
 										<button
 											type="button"
 											disabled={isBusy}
 											onClick={() => void onToggleStatus(deadline)}
 											aria-label={`Mark ${deadline.title} survived`}
-											className="duepod-focus rounded border border-[var(--dp-ok)]/70 bg-[var(--dp-ok-soft)] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--dp-ok)] hover:border-[var(--dp-ok)] disabled:opacity-50"
+											className="win-btn-ok duepod-focus px-1.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-50"
 										>
 											Survive
 										</button>
@@ -433,17 +494,17 @@ export function WallOfShameView({
 											disabled={isBusy}
 											onClick={() => void onDeleteDeadline(deadline.id)}
 											aria-label={`Delete ${deadline.title}`}
-											className="duepod-focus rounded border border-[var(--dp-danger)]/60 bg-[var(--dp-danger-soft)] px-2 py-1 font-mono text-[11px] uppercase tracking-wider text-[var(--dp-danger)] hover:border-[var(--dp-danger)] disabled:opacity-50"
+											className="win-btn-danger duepod-focus px-1.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-50"
 										>
 											Del
 										</button>
 									</div>
-								</div>
-							</li>
-						);
-					})}
-				</ul>
-			)}
+								</li>
+							);
+						})}
+					</ul>
+				)}
+			</div>
 		</section>
 	);
 }

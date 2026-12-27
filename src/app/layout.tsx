@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "DuePod — Syllabus Parser & Deadline Survival Player",
+	title: "DuePod — [semester_survival.rar]",
 	description:
-		"Late-2000s MP3 player-inspired syllabus parser and student deadline tracker.",
+		"MySpace x WinRAR inspired syllabus parser, deadline tracker, and personal MP3 study jukebox.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

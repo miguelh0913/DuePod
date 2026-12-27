@@ -8,6 +8,13 @@
 			"when": 1798086924686,
 			"tag": "0000_tough_white_tiger",
 			"breakpoints": true
+		},
+		{
+			"idx": 1,
+			"version": "7",
+			"when": 1798346462708,
+			"tag": "0001_mood_emoji_and_tracks",
+			"breakpoints": true
 		}
 	]
 }

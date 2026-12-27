@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import type { CourseDTO } from "@/lib/deadlines/validation";
+import { FolderIcon } from "./retro-icons";
 import type { CourseMutationPayload } from "./use-duepod-data";
 
 interface CoursesPanelProps {
@@ -91,41 +92,41 @@ export function CoursesPanel({
 	}
 
 	return (
-		<section aria-labelledby="courses-heading" className="space-y-4">
-			<div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--dp-chassis-edge)] pb-2">
-				<div>
-					<h2
-						id="courses-heading"
-						className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
-					>
-						Courses Manager
-					</h2>
-					<p className="font-mono text-[11px] text-[var(--dp-muted)]">
-						Synced live with deadline entry &amp; syllabus import.
-					</p>
+		<section aria-labelledby="courses-heading" className="space-y-3">
+			<div className="myspace-banner flex flex-wrap items-center justify-between gap-2 pb-1.5">
+				<div className="flex items-center gap-2">
+					<FolderIcon className="h-4 w-4" />
+					<div>
+						<h2
+							id="courses-heading"
+							className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+						>
+							Courses Manager
+						</h2>
+						<p className="font-mono text-[10px] text-[var(--dp-muted)]">
+							Synced live with deadline entry &amp; syllabus import.
+						</p>
+					</div>
 				</div>
-				<span className="rounded border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] px-2 py-0.5 font-mono text-[11px] text-[var(--dp-ink)]">
-					{courses.length} {courses.length === 1 ? "course" : "courses"}
+				<span className="win-status-pane px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--dp-ink)]">
+					{courses.length} {courses.length === 1 ? "folder" : "folders"}
 				</span>
 			</div>
 
 			{localError ? (
 				<p
 					role="alert"
-					className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+					className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
 				>
 					{localError}
 				</p>
 			) : null}
 
-			<form
-				onSubmit={handleCreate}
-				className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)]/70 p-3 space-y-3"
-			>
-				<p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--dp-ink)]">
-					+ Add Course
+			<form onSubmit={handleCreate} className="win-raised p-2.5 space-y-2.5">
+				<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-ink)]">
+					+ New Course Folder
 				</p>
-				<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+				<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
 					<div className="space-y-1">
 						<label
 							htmlFor="course-code"
@@ -142,7 +143,7 @@ export function CoursesPanel({
 							value={code}
 							onChange={(event) => setCode(event.target.value)}
 							placeholder="ORGO 201"
-							className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+							className="duepod-input w-full px-2 py-1 font-mono text-xs"
 						/>
 					</div>
 					<div className="space-y-1">
@@ -160,7 +161,7 @@ export function CoursesPanel({
 							value={professor}
 							onChange={(event) => setProfessor(event.target.value)}
 							placeholder="Dr. Skeleton"
-							className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+							className="duepod-input w-full px-2 py-1 font-mono text-xs"
 						/>
 					</div>
 					<div className="space-y-1">
@@ -178,130 +179,152 @@ export function CoursesPanel({
 							value={term}
 							onChange={(event) => setTerm(event.target.value)}
 							placeholder="Fall 2026"
-							className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
+							className="duepod-input w-full px-2 py-1 font-mono text-xs"
 						/>
 					</div>
 				</div>
 				<button
 					type="submit"
 					disabled={creating}
-					className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+					className="win-btn-accent duepod-focus px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 				>
 					{creating ? "Adding..." : "Add course"}
 				</button>
 			</form>
 
-			{loading ? (
-				<p className="font-mono text-xs text-[var(--dp-muted)]">
-					Loading courses...
-				</p>
-			) : courses.length === 0 ? (
-				<p className="rounded border border-dashed border-[var(--dp-chassis-edge)] p-4 text-center font-mono text-xs text-[var(--dp-muted)]">
-					No courses yet. Add your first class above.
-				</p>
-			) : (
-				<ul className="space-y-2">
-					{courses.map((course) => {
-						const isBusy = busyCourseId === course.id;
-						const isEditing = editingId === course.id;
+			<div className="win-sunken">
+				<div
+					aria-hidden="true"
+					className="hidden items-center font-mono text-[10px] font-bold uppercase sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem_7rem]"
+				>
+					<span className="win-col-hdr px-2 py-1">Folder / Code</span>
+					<span className="win-col-hdr px-2 py-1">Professor</span>
+					<span className="win-col-hdr px-2 py-1">Term</span>
+					<span className="win-col-hdr px-2 py-1 text-center">Actions</span>
+				</div>
 
-						return (
-							<li
-								key={course.id}
-								className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] p-3"
-							>
-								{isEditing ? (
-									<form
-										onSubmit={(event) => void handleSaveEdit(event, course.id)}
-										className="space-y-2.5"
-									>
-										<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-											<input
-												aria-label={`Edit course code for ${course.code}`}
-												type="text"
-												required
-												maxLength={40}
-												value={editCode}
-												onChange={(event) => setEditCode(event.target.value)}
-												className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
-											/>
-											<input
-												aria-label={`Edit professor for ${course.code}`}
-												type="text"
-												maxLength={120}
-												value={editProfessor}
-												onChange={(event) =>
-													setEditProfessor(event.target.value)
-												}
-												placeholder="Professor (optional)"
-												className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
-											/>
-											<input
-												aria-label={`Edit term for ${course.code}`}
-												type="text"
-												maxLength={60}
-												value={editTerm}
-												onChange={(event) => setEditTerm(event.target.value)}
-												placeholder="Term (optional)"
-												className="duepod-input w-full rounded px-2.5 py-1.5 font-mono text-xs"
-											/>
-										</div>
-										<div className="flex flex-wrap gap-2">
-											<button
-												type="submit"
-												disabled={isBusy}
-												className="duepod-btn-primary duepod-focus rounded px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider disabled:opacity-50"
-											>
-												{isBusy ? "Saving..." : "Save"}
-											</button>
-											<button
-												type="button"
-												disabled={isBusy}
-												onClick={cancelEdit}
-												className="duepod-btn-ghost duepod-focus rounded px-3 py-1 font-mono text-[11px] uppercase tracking-wider disabled:opacity-50"
-											>
-												Cancel
-											</button>
-										</div>
-									</form>
-								) : (
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<div className="min-w-0">
-											<p className="font-mono text-sm font-bold text-[var(--dp-ink)]">
-												{course.code}
-											</p>
-											<p className="font-mono text-[11px] text-[var(--dp-muted)]">
-												{course.professor ?? "No professor"} &middot;{" "}
+				{loading ? (
+					<p className="p-4 font-mono text-xs text-[var(--dp-muted)]">
+						Loading courses...
+					</p>
+				) : courses.length === 0 ? (
+					<p className="p-5 text-center font-mono text-xs text-[var(--dp-muted)]">
+						No courses yet. Add your first class above.
+					</p>
+				) : (
+					<ul>
+						{courses.map((course, idx) => {
+							const isBusy = busyCourseId === course.id;
+							const isEditing = editingId === course.id;
+							const rowBg =
+								idx % 2 === 1
+									? "bg-[var(--dp-row-alt)]"
+									: "bg-[var(--dp-panel)]";
+
+							return (
+								<li
+									key={course.id}
+									className={`border-b border-[var(--dp-chassis-edge)]/40 font-mono text-xs ${rowBg}`}
+								>
+									{isEditing ? (
+										<form
+											onSubmit={(event) =>
+												void handleSaveEdit(event, course.id)
+											}
+											className="p-2.5 space-y-2"
+										>
+											<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+												<input
+													aria-label={`Edit course code for ${course.code}`}
+													type="text"
+													required
+													maxLength={40}
+													value={editCode}
+													onChange={(event) => setEditCode(event.target.value)}
+													className="duepod-input w-full px-2 py-1 font-mono text-xs"
+												/>
+												<input
+													aria-label={`Edit professor for ${course.code}`}
+													type="text"
+													maxLength={120}
+													value={editProfessor}
+													onChange={(event) =>
+														setEditProfessor(event.target.value)
+													}
+													placeholder="Professor (optional)"
+													className="duepod-input w-full px-2 py-1 font-mono text-xs"
+												/>
+												<input
+													aria-label={`Edit term for ${course.code}`}
+													type="text"
+													maxLength={60}
+													value={editTerm}
+													onChange={(event) => setEditTerm(event.target.value)}
+													placeholder="Term (optional)"
+													className="duepod-input w-full px-2 py-1 font-mono text-xs"
+												/>
+											</div>
+											<div className="flex flex-wrap gap-1.5">
+												<button
+													type="submit"
+													disabled={isBusy}
+													className="win-btn-accent duepod-focus px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider disabled:opacity-50"
+												>
+													{isBusy ? "Saving..." : "Save"}
+												</button>
+												<button
+													type="button"
+													disabled={isBusy}
+													onClick={cancelEdit}
+													className="win-btn duepod-focus px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider disabled:opacity-50"
+												>
+													Cancel
+												</button>
+											</div>
+										</form>
+									) : (
+										<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem_7rem] sm:gap-0 sm:p-0">
+											<div className="flex min-w-0 items-center gap-1.5 sm:px-2 sm:py-2">
+												<FolderIcon className="h-3.5 w-3.5 shrink-0" />
+												<span className="truncate font-bold text-[var(--dp-ink)]">
+													{course.code}
+												</span>
+											</div>
+											<div className="flex shrink-0 items-center justify-center gap-1 sm:order-4 sm:px-1.5 sm:py-1">
+												<button
+													type="button"
+													disabled={isBusy}
+													onClick={() => startEdit(course)}
+													aria-label={`Edit ${course.code}`}
+													className="win-btn duepod-focus px-2 py-0.5 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+												>
+													Edit
+												</button>
+												<button
+													type="button"
+													disabled={isBusy}
+													onClick={() => void onDeleteCourse(course.id)}
+													aria-label={`Delete ${course.code}`}
+													className="win-btn-danger duepod-focus px-2 py-0.5 font-mono text-[10px] font-bold uppercase disabled:opacity-50"
+												>
+													Delete
+												</button>
+											</div>
+											<span className="col-span-2 truncate text-[10px] text-[var(--dp-muted)] sm:order-2 sm:col-span-1 sm:px-2 sm:py-2 sm:text-[11px]">
+												{course.professor ?? "No professor"}
+											</span>
+											<span className="col-span-2 truncate text-[10px] text-[var(--dp-muted)] sm:order-3 sm:col-span-1 sm:px-2 sm:py-2 sm:text-[11px]">
 												{course.term ?? "No term"}
-											</p>
+											</span>
 										</div>
-										<div className="flex shrink-0 gap-1.5">
-											<button
-												type="button"
-												disabled={isBusy}
-												onClick={() => startEdit(course)}
-												aria-label={`Edit ${course.code}`}
-												className="duepod-btn-ghost duepod-focus rounded px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider disabled:opacity-50"
-											>
-												Edit
-											</button>
-											<button
-												type="button"
-												disabled={isBusy}
-												onClick={() => void onDeleteCourse(course.id)}
-												aria-label={`Delete ${course.code}`}
-												className="duepod-focus rounded border border-[var(--dp-danger)]/60 bg-[var(--dp-danger-soft)] px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-[var(--dp-danger)] hover:border-[var(--dp-danger)] disabled:opacity-50"
-											>
-												Delete
-											</button>
-										</div>
-									</div>
-								)}
-							</li>
-						);
-					})}
-				</ul>
-			)}
+									)}
+								</li>
+							);
+						})}
+					</ul>
+				)}
+			</div>
+
 			<p className="font-mono text-[10px] text-[var(--dp-muted)]">
 				Note: A course cannot be deleted while it has deadlines or if it is your
 				only course.

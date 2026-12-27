@@ -72,5 +72,6 @@ export interface AuthUserDTO {
 	id: string;
 	email: string;
 	username: string;
+	moodEmoji?: string | null;
 	themeConfig: ThemeConfig;
 }

@@ -36,9 +36,13 @@ export function buildCspHeader(options: SecurityHeadersOptions): string {
 	];
 
 	const connectSrc = ["'self'", DEFAULT_R2_CONNECT_ORIGIN];
+	const mediaSrc = ["'self'", "blob:", DEFAULT_R2_CONNECT_ORIGIN];
 	const customR2Origin = deriveR2Origin(options.r2Endpoint);
 	if (customR2Origin && !connectSrc.includes(customR2Origin)) {
 		connectSrc.push(customR2Origin);
+	}
+	if (customR2Origin && !mediaSrc.includes(customR2Origin)) {
+		mediaSrc.push(customR2Origin);
 	}
 
 	const directives = [
@@ -47,6 +51,7 @@ export function buildCspHeader(options: SecurityHeadersOptions): string {
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob:",
 		"font-src 'self'",
+		`media-src ${mediaSrc.join(" ")}`,
 		`connect-src ${connectSrc.join(" ")}`,
 		"frame-ancestors 'none'",
 		"base-uri 'self'",

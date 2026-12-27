@@ -32,6 +32,12 @@ export const parseJobStatusEnum = pgEnum("parse_job_status", [
 	"failed",
 ]);
 
+export const trackStatusEnum = pgEnum("track_status", [
+	"pending_upload",
+	"ready",
+	"failed",
+]);
+
 export interface StoredDeadlineDraft {
 	title: string;
 	type: "exam" | "lab" | "project" | "quiz";
@@ -43,6 +49,7 @@ export const users = pgTable("users", {
 	id: uuid("id").defaultRandom().primaryKey(),
 	email: text("email").notNull().unique(),
 	username: text("username").notNull().unique(),
+	moodEmoji: text("mood_emoji"),
 	themeConfig: jsonb("theme_config")
 		.$type<Record<string, unknown>>()
 		.notNull()
@@ -162,6 +169,35 @@ export const parseJobs = pgTable(
 	],
 );
 
+export const tracks = pgTable(
+	"tracks",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		r2ObjectKey: text("r2_object_key").notNull().unique(),
+		title: text("title").notNull(),
+		artist: text("artist"),
+		originalFilename: text("original_filename").notNull(),
+		fileSizeBytes: integer("file_size_bytes").notNull(),
+		status: trackStatusEnum("status").notNull().default("pending_upload"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [
+		check(
+			"tracks_file_size_range",
+			sql`${table.fileSizeBytes} > 0 AND ${table.fileSizeBytes} <= 15728640`,
+		),
+		index("tracks_user_created_at_idx").on(
+			table.userId,
+			table.createdAt.desc(),
+		),
+	],
+);
+
 export type User = typeof users.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type Deadline = typeof deadlines.$inferSelect;
@@ -171,3 +207,6 @@ export type Session = typeof sessions.$inferSelect;
 export type ParseJob = typeof parseJobs.$inferSelect;
 export type NewParseJob = typeof parseJobs.$inferInsert;
 export type ParseJobStatus = ParseJob["status"];
+export type Track = typeof tracks.$inferSelect;
+export type NewTrack = typeof tracks.$inferInsert;
+export type TrackStatus = Track["status"];

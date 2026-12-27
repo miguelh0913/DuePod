@@ -106,7 +106,7 @@ export function ClickWheel({
 	}
 
 	return (
-		<div className="shrink-0 select-none flex flex-col items-center justify-center py-3 px-4 md:hidden">
+		<div className="shrink-0 select-none flex flex-col items-center justify-center py-2 px-4 md:hidden">
 			<div
 				ref={ringRef}
 				onPointerDown={handlePointerDown}
@@ -114,7 +114,7 @@ export function ClickWheel({
 				onPointerUp={handlePointerEnd}
 				onPointerCancel={handlePointerEnd}
 				onPointerLeave={handlePointerEnd}
-				className="duepod-wheel relative flex h-44 w-44 touch-none items-center justify-center rounded-full border-2"
+				className="duepod-wheel relative flex h-40 w-40 touch-none items-center justify-center rounded-full border-2"
 			>
 				<button
 					type="button"

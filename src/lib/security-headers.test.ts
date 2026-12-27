@@ -47,6 +47,9 @@ describe("security-headers", () => {
 		expect(csp).toContain("img-src 'self' data: blob:");
 		expect(csp).toContain("font-src 'self'");
 		expect(csp).toContain(
+			"media-src 'self' blob: https://*.r2.cloudflarestorage.com https://eu.r2.example.com",
+		);
+		expect(csp).toContain(
 			"connect-src 'self' https://*.r2.cloudflarestorage.com https://eu.r2.example.com",
 		);
 		expect(csp).toContain("frame-ancestors 'none'");

@@ -9,6 +9,7 @@ import {
 } from "@/lib/theme/presets";
 import { AuthPanel } from "./auth-panel";
 import { DeadlineTracker } from "./deadline-tracker";
+import { ArchiveBooksIcon } from "./retro-icons";
 
 export function AppShell() {
 	const [user, setUser] = useState<AuthUserDTO | null>(null);
@@ -18,6 +19,8 @@ export function AppShell() {
 	const [themeError, setThemeError] = useState<string | null>(null);
 	const [savingHandle, setSavingHandle] = useState(false);
 	const [handleError, setHandleError] = useState<string | null>(null);
+	const [savingMood, setSavingMood] = useState(false);
+	const [moodError, setMoodError] = useState<string | null>(null);
 	const [checkingSession, setCheckingSession] = useState(true);
 	const [signingOut, setSigningOut] = useState(false);
 	const [authError, setAuthError] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function AppShell() {
 		setUser(null);
 		setThemeError(null);
 		setHandleError(null);
+		setMoodError(null);
 	}, []);
 
 	const handleSignOut = useCallback(async () => {
@@ -124,6 +128,43 @@ export function AppShell() {
 		[],
 	);
 
+	const handleMoodChange = useCallback(
+		async (nextMoodEmoji: string | null): Promise<boolean> => {
+			setMoodError(null);
+			setSavingMood(true);
+			try {
+				const response = await fetch("/api/profile/mood", {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ moodEmoji: nextMoodEmoji }),
+				});
+				if (response.status === 401) {
+					setUser(null);
+					return false;
+				}
+				const data = (await response.json()) as {
+					moodEmoji?: string | null;
+					error?: string;
+				};
+				if (!response.ok) {
+					throw new Error(data.error ?? "Failed to update mood emoji.");
+				}
+				setUser((current) =>
+					current ? { ...current, moodEmoji: data.moodEmoji ?? null } : current,
+				);
+				return true;
+			} catch (err) {
+				setMoodError(
+					err instanceof Error ? err.message : "Failed to update mood emoji.",
+				);
+				return false;
+			} finally {
+				setSavingMood(false);
+			}
+		},
+		[],
+	);
+
 	const handleThemeChange = useCallback(
 		async (next: ThemeConfig) => {
 			const previous = themeConfig;
@@ -175,17 +216,23 @@ export function AppShell() {
 		>
 			{checkingSession ? (
 				<main className="flex-1 min-h-dvh flex items-center justify-center p-4">
-					<div className="duepod-chassis w-full max-w-sm rounded-3xl border-2 p-5">
-						<div className="duepod-lcd rounded-xl border-2 p-6 text-center font-mono">
-							<h1 className="text-lg font-bold tracking-widest uppercase text-[var(--dp-accent)]">
-								DuePod
-							</h1>
-							<p className="mt-3 text-xs text-[var(--dp-muted)] animate-pulse">
-								BOOTING FIRMWARE v1.0...
-							</p>
-							<p className="mt-1 text-xs text-[var(--dp-ink)]">
-								Checking session...
-							</p>
+					<div className="win-window w-full max-w-sm">
+						<div className="win-titlebar flex items-center gap-2 px-2 py-1 font-mono text-[11px] font-bold">
+							<ArchiveBooksIcon className="h-3.5 w-3.5" />
+							<span>DuePod.exe — Loading</span>
+						</div>
+						<div className="p-3">
+							<div className="duepod-lcd p-5 text-center font-mono">
+								<h1 className="relative z-20 text-base font-extrabold tracking-widest uppercase text-[var(--dp-accent)]">
+									DuePod v1.1
+								</h1>
+								<p className="relative z-20 mt-2 text-xs text-[var(--dp-ok)]">
+									EXTRACTING semester_survival.rar...
+								</p>
+								<p className="relative z-20 mt-1 text-[11px] text-[var(--dp-muted)]">
+									Checking session...
+								</p>
+							</div>
 						</div>
 					</div>
 				</main>
@@ -194,7 +241,7 @@ export function AppShell() {
 					{authError ? (
 						<p
 							role="alert"
-							className="mb-3 w-full max-w-sm rounded-lg border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+							className="mb-3 w-full max-w-md border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
 						>
 							{authError}
 						</p>
@@ -204,6 +251,7 @@ export function AppShell() {
 							setAuthError(null);
 							setThemeError(null);
 							setHandleError(null);
+							setMoodError(null);
 							setUser(authenticatedUser);
 							setThemeConfig(resolveThemeConfig(authenticatedUser.themeConfig));
 						}}
@@ -218,9 +266,12 @@ export function AppShell() {
 					savingHandle={savingHandle}
 					handleError={handleError}
 					onClearHandleError={() => setHandleError(null)}
+					savingMood={savingMood}
+					moodError={moodError}
 					signingOut={signingOut}
 					authError={authError}
 					onHandleChange={handleUsernameChange}
+					onMoodChange={handleMoodChange}
 					onThemeChange={handleThemeChange}
 					onSignOut={handleSignOut}
 					onUnauthenticated={handleUnauthenticated}

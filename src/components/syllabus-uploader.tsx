@@ -13,6 +13,7 @@ import {
 	type ParseJobDTO,
 	type ParseJobStatus,
 } from "@/lib/syllabi/validation";
+import { PdfDocIcon } from "./retro-icons";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
 const MAX_POLL_ATTEMPTS = 20;
@@ -63,7 +64,6 @@ export function SyllabusUploader({
 		return `draft-${nextRowIdRef.current}`;
 	}, []);
 
-	// Keep draft rows aligned when courses are added/deleted in Courses Manager.
 	useEffect(() => {
 		if (rows.length === 0) return;
 		const fallbackId = courses[0]?.id ?? "";
@@ -346,28 +346,28 @@ export function SyllabusUploader({
 	}
 
 	return (
-		<section aria-labelledby="syllabus-upload-heading" className="space-y-4">
-			<div className="border-b border-[var(--dp-chassis-edge)] pb-2">
-				<h2
-					id="syllabus-upload-heading"
-					className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
-				>
-					Import Syllabus PDF
-				</h2>
-				<p className="font-mono text-[11px] text-[var(--dp-muted)]">
-					Upload a PDF (max 10 MB), review extracted items, then commit to your
-					semester.
-				</p>
+		<section aria-labelledby="syllabus-upload-heading" className="space-y-3">
+			<div className="myspace-banner flex items-center gap-2 pb-1.5">
+				<PdfDocIcon className="h-4 w-4" />
+				<div>
+					<h2
+						id="syllabus-upload-heading"
+						className="font-mono text-sm font-bold uppercase tracking-wider text-[var(--dp-accent)]"
+					>
+						Import Syllabus PDF
+					</h2>
+					<p className="font-mono text-[10px] text-[var(--dp-muted)]">
+						Upload a PDF (max 10 MB), review extracted items, then commit to
+						your semester.
+					</p>
+				</div>
 			</div>
 
-			<form
-				onSubmit={handleUpload}
-				className="rounded-lg border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] p-3 space-y-3"
-			>
-				<div className="space-y-1.5">
+			<form onSubmit={handleUpload} className="win-raised p-2.5 space-y-2.5">
+				<div className="space-y-1">
 					<label
 						htmlFor="syllabus-pdf-input"
-						className="block font-mono text-[11px] uppercase tracking-wider text-[var(--dp-muted)]"
+						className="block font-mono text-[10px] uppercase tracking-wider text-[var(--dp-muted)]"
 					>
 						Syllabus PDF (max 10 MB)
 					</label>
@@ -382,20 +382,20 @@ export function SyllabusUploader({
 							setSelectedFile(event.target.files?.[0] ?? null);
 							setError(null);
 						}}
-						className="duepod-input w-full rounded px-2.5 py-2 font-mono text-xs file:mr-3 file:rounded file:border file:border-[var(--dp-accent)] file:bg-[var(--dp-accent-soft)] file:px-2.5 file:py-1 file:font-mono file:text-[11px] file:font-bold file:uppercase file:text-[var(--dp-accent)]"
+						className="duepod-input w-full px-2 py-1.5 font-mono text-xs file:mr-2 file:border file:border-[var(--dp-bevel-hi)] file:bg-[var(--dp-chassis-hi)] file:px-2 file:py-0.5 file:font-mono file:text-[10px] file:font-bold file:uppercase file:text-[var(--dp-ink)]"
 					/>
 				</div>
 				<button
 					type="submit"
 					disabled={uploading || !selectedFile}
-					className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+					className="win-btn-accent duepod-focus px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 				>
 					{uploading ? "Uploading & parsing..." : "Upload & parse"}
 				</button>
 			</form>
 
 			{jobStatus ? (
-				<p className="rounded border border-[var(--dp-chassis-edge)] bg-[var(--dp-panel)] px-3 py-2 font-mono text-xs text-[var(--dp-muted)]">
+				<p className="win-status-pane px-2.5 py-1.5 font-mono text-xs text-[var(--dp-muted)]">
 					Parse job status:{" "}
 					<strong className="uppercase text-[var(--dp-accent-2)]">
 						{jobStatus}
@@ -407,60 +407,60 @@ export function SyllabusUploader({
 			) : null}
 
 			{notice ? (
-				<output className="block rounded border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-ok)]">
+				<output className="block border border-[var(--dp-ok)] bg-[var(--dp-ok-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-ok)]">
 					{notice}
 				</output>
 			) : null}
 			{error ? (
 				<p
 					role="alert"
-					className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+					className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
 				>
 					{error}
 				</p>
 			) : null}
 
 			{rows.length > 0 ? (
-				<div className="space-y-3 rounded-lg border border-[var(--dp-accent-2)]/60 bg-[var(--dp-panel)] p-3">
-					<h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--dp-accent-2)]">
+				<div className="win-raised p-2.5 space-y-2.5">
+					<h3 className="myspace-banner pb-1 font-mono text-xs font-bold uppercase tracking-wider text-[var(--dp-accent-2)]">
 						Review extracted deadlines ({rows.length})
 					</h3>
 					{courses.length === 0 ? (
 						<p
 							role="alert"
-							className="rounded border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-3 py-2 font-mono text-xs text-[var(--dp-danger)]"
+							className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)]"
 						>
 							No courses found for your account. Create a course before saving.
 						</p>
 					) : null}
-					<div className="overflow-x-auto">
+					<div className="win-sunken overflow-x-auto">
 						<table className="w-full min-w-[640px] border-collapse font-mono text-xs">
 							<thead>
-								<tr className="border-b border-[var(--dp-chassis-edge)] text-left text-[10px] uppercase tracking-wider text-[var(--dp-muted)]">
-									<th scope="col" className="pb-2 pr-2">
+								<tr className="text-left text-[10px] uppercase tracking-wider">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Title
 									</th>
-									<th scope="col" className="pb-2 pr-2">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Course
 									</th>
-									<th scope="col" className="pb-2 pr-2">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Type
 									</th>
-									<th scope="col" className="pb-2 pr-2">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Due date
 									</th>
-									<th scope="col" className="pb-2 pr-2">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Weight (%)
 									</th>
-									<th scope="col" className="pb-2">
+									<th scope="col" className="win-col-hdr px-2 py-1">
 										Action
 									</th>
 								</tr>
 							</thead>
-							<tbody className="divide-y divide-[var(--dp-chassis-edge)]/60">
+							<tbody className="divide-y divide-[var(--dp-chassis-edge)]/50">
 								{rows.map((row) => (
-									<tr key={row.rowId}>
-										<td className="py-2 pr-2">
+									<tr key={row.rowId} className="bg-[var(--dp-panel)]">
+										<td className="p-1.5">
 											<input
 												aria-label="Deadline title"
 												type="text"
@@ -470,17 +470,17 @@ export function SyllabusUploader({
 												onChange={(event) =>
 													updateRow(row.rowId, "title", event.target.value)
 												}
-												className="duepod-input w-full rounded px-2 py-1 text-xs"
+												className="duepod-input w-full px-2 py-1 text-xs"
 											/>
 										</td>
-										<td className="py-2 pr-2">
+										<td className="p-1.5">
 											<select
 												aria-label="Course"
 												value={row.courseId}
 												onChange={(event) =>
 													updateRow(row.rowId, "courseId", event.target.value)
 												}
-												className="duepod-input w-full rounded px-2 py-1 text-xs"
+												className="duepod-input w-full px-2 py-1 text-xs"
 											>
 												{courses.map((course) => (
 													<option key={course.id} value={course.id}>
@@ -489,7 +489,7 @@ export function SyllabusUploader({
 												))}
 											</select>
 										</td>
-										<td className="py-2 pr-2">
+										<td className="p-1.5">
 											<select
 												aria-label="Deadline type"
 												value={row.type}
@@ -500,7 +500,7 @@ export function SyllabusUploader({
 														event.target.value as DeadlineType,
 													)
 												}
-												className="duepod-input w-full rounded px-2 py-1 text-xs"
+												className="duepod-input w-full px-2 py-1 text-xs"
 											>
 												{DEADLINE_TYPES.map((option) => (
 													<option key={option} value={option}>
@@ -509,7 +509,7 @@ export function SyllabusUploader({
 												))}
 											</select>
 										</td>
-										<td className="py-2 pr-2">
+										<td className="p-1.5">
 											<input
 												aria-label="Due date"
 												type="datetime-local"
@@ -518,10 +518,10 @@ export function SyllabusUploader({
 												onChange={(event) =>
 													updateRow(row.rowId, "dueAtLocal", event.target.value)
 												}
-												className="duepod-input w-full rounded px-2 py-1 text-xs"
+												className="duepod-input w-full px-2 py-1 text-xs"
 											/>
 										</td>
-										<td className="py-2 pr-2">
+										<td className="p-1.5">
 											<input
 												aria-label="Weight percentage"
 												type="number"
@@ -533,15 +533,15 @@ export function SyllabusUploader({
 												onChange={(event) =>
 													updateRow(row.rowId, "weightPct", event.target.value)
 												}
-												className="duepod-input w-20 rounded px-2 py-1 text-xs"
+												className="duepod-input w-20 px-2 py-1 text-xs"
 											/>
 										</td>
-										<td className="py-2">
+										<td className="p-1.5">
 											<button
 												type="button"
 												disabled={savingBatch}
 												onClick={() => removeRow(row.rowId)}
-												className="duepod-focus rounded border border-[var(--dp-danger)]/60 bg-[var(--dp-danger-soft)] px-2 py-1 text-[10px] uppercase tracking-wider text-[var(--dp-danger)] disabled:opacity-50"
+												className="win-btn-danger duepod-focus px-2 py-1 text-[10px] font-bold uppercase disabled:opacity-50"
 											>
 												Remove
 											</button>
@@ -556,7 +556,7 @@ export function SyllabusUploader({
 							type="button"
 							disabled={savingBatch || courses.length === 0}
 							onClick={() => void handleConfirmBatch()}
-							className="duepod-btn-primary duepod-focus rounded px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+							className="win-btn-accent duepod-focus px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
 						>
 							{savingBatch ? "Saving..." : "Confirm & save deadlines"}
 						</button>
