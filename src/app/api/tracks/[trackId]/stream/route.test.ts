@@ -46,7 +46,7 @@ const AUTH_USER = {
 	id: "11111111-1111-4111-8111-111111111111",
 	email: "student@mit.edu",
 	username: "student_a1b2",
-	themeConfig: { preset: "emo-dark" as const, scanlines: true },
+	themeConfig: { preset: "emo-dark" as const },
 };
 const TRACK_ID = "22222222-2222-4222-8222-222222222222";
 

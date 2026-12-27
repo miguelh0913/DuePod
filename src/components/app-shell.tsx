@@ -177,7 +177,6 @@ export function AppShell() {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
 						preset: next.preset,
-						scanlines: next.scanlines,
 					}),
 				});
 				if (response.status === 401) {
@@ -211,7 +210,6 @@ export function AppShell() {
 	return (
 		<div
 			data-theme={themeConfig.preset}
-			data-scanlines={themeConfig.scanlines ? "true" : "false"}
 			className="duepod-surface flex-1 min-h-dvh flex flex-col"
 		>
 			{checkingSession ? (

@@ -10,7 +10,7 @@
 
 1. **Campus Onboarding & Auth**
    - User enters a `.edu` email address → receives a one-time magic link/OTP → verifies account.
-   - User picks a handle (`xX_name_Xx`), an optional **Mood Status Emoji** next to their username (e.g., `🎧`, `💀`, `😭`, `🔥`, `☕`, `🫠`, `📚`, `😎`), and a validated Y2K skin preset (_Emo Dark_, _Neon Lime_, _Hot Magenta_) with LCD scanlines toggle → lands on the DuePod window dashboard.
+   - User picks a handle (`xX_name_Xx`), an optional **Mood Status Emoji** next to their username (e.g., `🎧`, `💀`, `😭`, `🔥`, `☕`, `🫠`, `📚`, `😎`), and a validated Aero/Y2K skin preset (_Aero Glass_, _Neon Lime_, _Hot Magenta_, _Emo Dark_) → lands on the DuePod window dashboard.
 2. **Syllabus PDF Ingestion (Local Layout Parser)**
    - User opens **Syllabus PDF** → client requests a short-lived presigned URL → uploads PDF directly to private S3/R2 object storage (or local dev adapter).
    - Server reads the PDF bounded from storage, extracts **positional text spans** (`x, y, width, height`) via `unpdf` (`extractTextItems`, analogous to Python's `pymupdf` / `pdfplumber`), reconstructs visual rows and table columns, and runs a **deterministic TypeScript deadline parser** (zero external AI calls, zero AI rate limits).
@@ -52,7 +52,7 @@ All endpoints require an authenticated session cookie and validate payloads with
 | :----------------------------------- | :--------------------------------------------------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PATCH /api/profile/handle`          | `{ username }`                                             | `200 { username }`                                    | Validates handle format; returns `409` if taken.                                                                                                   |
 | `PATCH /api/profile/mood`            | `{ moodEmoji: string \| null }`                            | `200 { moodEmoji }`                                   | Strictly allowlisted mood emoji (or `null` to clear). Persisted on `users.mood_emoji`.                                                             |
-| `PATCH /api/profile/theme`           | `{ preset, scanlines }`                                    | `200 { themeConfig }`                                 | Strictly allowlisted Y2K skin preset & scanline boolean.                                                                                           |
+| `PATCH /api/profile/theme`           | `{ preset }`                                               | `200 { themeConfig }`                                 | Strictly allowlisted Aero/Y2K skin preset.                                                                                                         |
 | `POST /api/syllabi/presign`          | `{ filename, contentType, sizeBytes }`                     | `201 { jobId, uploadUrl, requiredHeaders, ... }`      | Enforces `application/pdf`, `<= 10MB`, 5 jobs/hr per user; creates `parse_jobs` row (`pending_upload`).                                            |
 | `PUT /api/syllabi/:jobId/upload`     | Raw PDF body (`application/pdf`, dev local adapter only)   | `200 { jobId, status: "uploaded" }`                   | Disabled (`404`) in production or when R2 is configured. Verifies `%PDF-` magic bytes and size cap.                                                |
 | `POST /api/syllabi/:jobId/parse`     | Path param `jobId`                                         | `200 { job }`                                         | Verifies `%PDF-` magic bytes, extracts positional layout via `unpdf`, runs deterministic deadline/table parser (no AI API), saves final job state. |
@@ -76,7 +76,7 @@ All endpoints require an authenticated session cookie and validate payloads with
 
 To ship a rock-solid, secure personal study hub without scope creep or legal/security risk:
 
-- **No Custom User CSS/HTML Injection:** Themes and mood emojis are strictly constrained to allowlisted JSON tokens (skin preset IDs, scanline toggle, curated mood emoji list) to eliminate XSS vectors.
+- **No Custom User CSS/HTML Injection:** Themes and mood emojis are strictly constrained to allowlisted JSON tokens (skin preset IDs, curated mood emoji list) to eliminate XSS vectors.
 - **Private User-Scoped Audio Only:** MP3 uploads are strictly private to the uploading user (no public sharing URLs, no music catalog redistribution, no anonymous streaming). Only `audio/mpeg` files passing MP3 header verification (`ID3` or valid MPEG Layer III frame sync) up to `15 MB` and `20 tracks/user` are accepted.
 - **No Two-Way Calendar Sync:** v1.1 supports one-way `.ics` export only; Google/Apple Calendar OAuth two-way sync is deferred.
 - **No LMS Scraping (Canvas / Blackboard):** Data enters via PDF syllabus upload or manual entry only.

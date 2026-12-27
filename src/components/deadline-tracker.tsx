@@ -646,7 +646,6 @@ export function DeadlineTracker({
 											onClick={() =>
 												void onThemeChange({
 													preset: preset.id,
-													scanlines: themeConfig.scanlines,
 												})
 											}
 											className="win-btn duepod-focus flex flex-col items-center gap-1 px-1 py-1 font-mono text-[9px] font-bold uppercase disabled:opacity-50"
@@ -661,21 +660,6 @@ export function DeadlineTracker({
 									);
 								})}
 							</div>
-							<label className="flex cursor-pointer items-center justify-between font-mono text-[10px] text-[var(--dp-muted)]">
-								<span>LCD scanlines</span>
-								<input
-									type="checkbox"
-									disabled={savingTheme}
-									checked={themeConfig.scanlines}
-									onChange={(event) =>
-										void onThemeChange({
-											preset: themeConfig.preset,
-											scanlines: event.target.checked,
-										})
-									}
-									className="accent-[var(--dp-accent)]"
-								/>
-							</label>
 							{themeError ? (
 								<p
 									role="alert"
@@ -748,7 +732,6 @@ export function DeadlineTracker({
 											onClick={() =>
 												void onThemeChange({
 													preset: preset.id,
-													scanlines: themeConfig.scanlines,
 												})
 											}
 											className={`duepod-focus h-5 w-5 rounded-[4px] border p-0.5 ${

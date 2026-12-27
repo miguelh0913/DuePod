@@ -28,7 +28,7 @@ const AUTH_USER = {
 	id: "11111111-1111-4111-8111-111111111111",
 	email: "student@mit.edu",
 	username: "student_a1b2",
-	themeConfig: { preset: "emo-dark" as const, scanlines: true },
+	themeConfig: { preset: "aero-glass" as const },
 };
 
 describe("PATCH /api/profile/theme", () => {
@@ -53,21 +53,14 @@ describe("PATCH /api/profile/theme", () => {
 		expect(mockUpdateUserThemeConfig).not.toHaveBeenCalled();
 	});
 
-	it("returns 400 on invalid JSON, missing scanlines, disallowed preset, raw CSS, or extra fields", async () => {
+	it("returns 400 on invalid JSON, disallowed preset, raw CSS, or extra fields", async () => {
 		const badBodies = [
 			"{bad json",
-			JSON.stringify({ preset: "neon-lime" }),
-			JSON.stringify({ scanlines: false }),
-			JSON.stringify({ preset: "custom-css", scanlines: true }),
-			JSON.stringify({
-				preset: "body { background: red; }",
-				scanlines: true,
-			}),
-			JSON.stringify({
-				preset: "hot-magenta",
-				scanlines: true,
-				css: "*{color:red}",
-			}),
+			JSON.stringify({}),
+			JSON.stringify({ preset: "custom-css" }),
+			JSON.stringify({ preset: "body { background: red; }" }),
+			JSON.stringify({ preset: "hot-magenta", css: "*{color:red}" }),
+			JSON.stringify({ preset: "hot-magenta", scanlines: true }),
 		];
 
 		for (const body of badBodies) {
@@ -88,7 +81,7 @@ describe("PATCH /api/profile/theme", () => {
 	});
 
 	it("updates and returns allowlisted themeConfig with no-store", async () => {
-		const saved = { preset: "neon-lime" as const, scanlines: false };
+		const saved = { preset: "neon-lime" as const };
 		mockUpdateUserThemeConfig.mockResolvedValue(saved);
 
 		const request = new NextRequest("http://localhost:3000/api/profile/theme", {
@@ -112,7 +105,7 @@ describe("PATCH /api/profile/theme", () => {
 		const request = new NextRequest("http://localhost:3000/api/profile/theme", {
 			method: "PATCH",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ preset: "hot-magenta", scanlines: true }),
+			body: JSON.stringify({ preset: "hot-magenta" }),
 		});
 		const response = await PATCH(request);
 		const body = await response.json();

@@ -6,38 +6,29 @@ import {
 } from "./presets";
 
 describe("theme presets", () => {
-	it("accepts allowlisted preset with required boolean scanlines", () => {
-		expect(
-			updateThemeSchema.safeParse({ preset: "emo-dark", scanlines: true })
-				.success,
-		).toBe(true);
-		expect(
-			updateThemeSchema.safeParse({ preset: "neon-lime", scanlines: false })
-				.success,
-		).toBe(true);
-		expect(
-			updateThemeSchema.safeParse({ preset: "hot-magenta", scanlines: true })
-				.success,
-		).toBe(true);
+	it("accepts allowlisted skin presets", () => {
+		expect(updateThemeSchema.safeParse({ preset: "aero-glass" }).success).toBe(
+			true,
+		);
+		expect(updateThemeSchema.safeParse({ preset: "emo-dark" }).success).toBe(
+			true,
+		);
+		expect(updateThemeSchema.safeParse({ preset: "neon-lime" }).success).toBe(
+			true,
+		);
+		expect(updateThemeSchema.safeParse({ preset: "hot-magenta" }).success).toBe(
+			true,
+		);
 	});
 
-	it("rejects missing scanlines, unknown presets, raw CSS, and extra fields", () => {
-		expect(updateThemeSchema.safeParse({ preset: "emo-dark" }).success).toBe(
-			false,
-		);
-		expect(updateThemeSchema.safeParse({ scanlines: false }).success).toBe(
+	it("rejects unknown presets, raw CSS, and extra fields", () => {
+		expect(updateThemeSchema.safeParse({}).success).toBe(false);
+		expect(updateThemeSchema.safeParse({ preset: "cyber-goth" }).success).toBe(
 			false,
 		);
 		expect(
-			updateThemeSchema.safeParse({ preset: "cyber-goth", scanlines: true })
+			updateThemeSchema.safeParse({ preset: "emo-dark", extra: "nope" })
 				.success,
-		).toBe(false);
-		expect(
-			updateThemeSchema.safeParse({
-				preset: "emo-dark",
-				scanlines: true,
-				extra: "nope",
-			}).success,
 		).toBe(false);
 	});
 
@@ -45,13 +36,13 @@ describe("theme presets", () => {
 		expect(resolveThemeConfig(null)).toEqual(DEFAULT_THEME_CONFIG);
 		expect(resolveThemeConfig("emo-dark")).toEqual(DEFAULT_THEME_CONFIG);
 		expect(resolveThemeConfig([])).toEqual(DEFAULT_THEME_CONFIG);
-		expect(resolveThemeConfig({ preset: "neon-lime" })).toEqual({
+		expect(
+			resolveThemeConfig({ preset: "neon-lime", scanlines: true }),
+		).toEqual({
 			preset: "neon-lime",
-			scanlines: false,
 		});
-		expect(resolveThemeConfig({ preset: "invalid", scanlines: true })).toEqual({
+		expect(resolveThemeConfig({ preset: "invalid" })).toEqual({
 			preset: "aero-glass",
-			scanlines: true,
 		});
 	});
 });

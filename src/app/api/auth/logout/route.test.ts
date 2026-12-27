@@ -32,7 +32,7 @@ describe("POST /api/auth/logout", () => {
 			id: "11111111-1111-4111-8111-111111111111",
 			email: "student@mit.edu",
 			username: "student_a1b2",
-			themeConfig: { preset: "emo-dark", scanlines: true },
+			themeConfig: { preset: "emo-dark" },
 		});
 		mockRevokeSessionByTokenHash.mockResolvedValue(undefined);
 	});

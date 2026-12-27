@@ -17,7 +17,7 @@ DuePod is a student deadline tracker, syllabus-to-calendar parser, and personal 
 - **Courses & Deadlines** – Organize deadlines by course with create, edit, complete, and delete flows.
 - **Dynamic Mood Engine** – Automatic stress percentage (`0–100%`) and segmented mood meter (_Chill_ → _Sweating_ → _Full Panic!!_) based on your nearest upcoming deadline, grade weight, and overdue items.
 - **Wall of Shame & Hall of Fame** – Track upcoming/overdue work and survived milestones, with desktop keyboard navigation (`j`/`k` to move, `Enter` to toggle Survived).
-- **Y2K Aero Skins & Scanlines** – Switch between bright **Frutiger Aero / Liquid Glass** skins (`aero-glass`, `neon-lime`, `hot-magenta`) plus dark Vista **Midnight Aero** (`emo-dark`), and toggle subtle glass lines.
+- **Frutiger Aero & Y2K Skins** – Switch between bright **Frutiger Aero / Liquid Glass** skins (`aero-glass`, `neon-lime`, `hot-magenta`) plus dark Vista **Midnight Aero** (`emo-dark`).
 - **Calendar Export (`.ics`)** – Export upcoming deadlines with 24-hour reminder alarms.
 
 ## Coming Soon

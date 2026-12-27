@@ -147,7 +147,7 @@ describe("auth repository", () => {
 			email: "newbie@mit.edu",
 			username: "newbie_abcd",
 			moodEmoji: null,
-			themeConfig: { preset: "emo-dark" as const, scanlines: true },
+			themeConfig: { preset: "emo-dark" as const },
 		};
 		const insertedValues: unknown[] = [];
 

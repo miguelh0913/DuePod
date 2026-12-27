@@ -90,7 +90,6 @@ export async function seedE2eUserWithSession(
 	const courseCode = options.courseCode ?? "GENERAL";
 	const defaultTheme = JSON.stringify({
 		preset: "aero-glass",
-		scanlines: false,
 	});
 
 	const sql = getE2eSql();

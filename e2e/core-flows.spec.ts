@@ -112,7 +112,7 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 			.click();
 		await expect(page.getByText("ZERO UPCOMING TRAUMA")).toBeVisible();
 
-		// Y2K theme preset, scanlines toggle, and custom handle persist across reload.
+		// Y2K Aero theme preset and custom handle persist across reload.
 		const customHandle = `xX_${session.username.slice(-6)}_Xx`;
 		const desktopSidebar = page.locator("aside");
 		await desktopSidebar.getByRole("button", { name: "Edit handle" }).click();
@@ -123,15 +123,12 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 		).toBeVisible();
 
 		await page.getByRole("button", { name: "Use Neon Lime theme" }).click();
-		await page.getByLabel("LCD scanlines").click();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
-		await expect(page.locator("[data-scanlines='true']")).toBeVisible();
 
 		await page.reload();
 		await expect(
 			desktopSidebar.getByText(customHandle, { exact: true }),
 		).toBeVisible();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
-		await expect(page.locator("[data-scanlines='true']")).toBeVisible();
 	});
 });

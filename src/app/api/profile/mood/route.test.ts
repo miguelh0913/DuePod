@@ -28,7 +28,7 @@ const AUTH_USER = {
 	email: "student@mit.edu",
 	username: "student_a1b2",
 	moodEmoji: null,
-	themeConfig: { preset: "emo-dark" as const, scanlines: true },
+	themeConfig: { preset: "emo-dark" as const },
 };
 
 describe("PATCH /api/profile/mood", () => {

@@ -11,7 +11,6 @@ export const themePresetSchema = z.enum(THEME_PRESET_IDS);
 
 export const updateThemeSchema = z.strictObject({
 	preset: themePresetSchema,
-	scanlines: z.boolean(),
 });
 
 export type ThemePreset = z.infer<typeof themePresetSchema>;
@@ -19,7 +18,6 @@ export type ThemeConfig = z.infer<typeof updateThemeSchema>;
 
 export const DEFAULT_THEME_CONFIG: ThemeConfig = {
 	preset: "aero-glass",
-	scanlines: false,
 };
 
 export interface ThemePresetMeta {
@@ -40,15 +38,11 @@ export function resolveThemeConfig(raw: unknown): ThemeConfig {
 		return { ...DEFAULT_THEME_CONFIG };
 	}
 
-	const record = raw as { preset?: unknown; scanlines?: unknown };
+	const record = raw as { preset?: unknown };
 	const parsedPreset = themePresetSchema.safeParse(record.preset);
 	const preset = parsedPreset.success
 		? parsedPreset.data
 		: DEFAULT_THEME_CONFIG.preset;
-	const scanlines =
-		typeof record.scanlines === "boolean"
-			? record.scanlines
-			: DEFAULT_THEME_CONFIG.scanlines;
 
-	return { preset, scanlines };
+	return { preset };
 }
