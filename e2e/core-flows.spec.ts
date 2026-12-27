@@ -125,13 +125,13 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 		await page.getByRole("button", { name: "Use Neon Lime theme" }).click();
 		await page.getByLabel("LCD scanlines").click();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
-		await expect(page.locator("[data-scanlines='false']")).toBeVisible();
+		await expect(page.locator("[data-scanlines='true']")).toBeVisible();
 
 		await page.reload();
 		await expect(
 			desktopSidebar.getByText(customHandle, { exact: true }),
 		).toBeVisible();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
-		await expect(page.locator("[data-scanlines='false']")).toBeVisible();
+		await expect(page.locator("[data-scanlines='true']")).toBeVisible();
 	});
 });
