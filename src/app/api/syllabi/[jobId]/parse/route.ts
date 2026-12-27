@@ -1,11 +1,5 @@
 import type { NextRequest } from "next/server";
 import {
-	ExtractionTimeoutError,
-	ExtractionUpstreamError,
-	ExtractionValidationError,
-	extractDeadlinesFromSyllabusText,
-} from "@/lib/ai/syllabus-extractor";
-import {
 	getCurrentUser,
 	type SessionUser,
 	UnauthenticatedError,
@@ -21,8 +15,9 @@ import {
 	SyllabusObjectNotFoundError,
 	SyllabusTooLargeError,
 } from "@/lib/storage/r2";
+import { parseDeadlinesFromPdfLayout } from "@/lib/syllabi/parser";
 import {
-	extractPdfText,
+	extractPdfLayout,
 	hasSufficientPdfText,
 	InvalidPdfError,
 	verifyPdfBytes,
@@ -53,10 +48,7 @@ function getSanitizedParseErrorMessage(error: unknown): string {
 	if (
 		error instanceof SyllabusObjectNotFoundError ||
 		error instanceof SyllabusTooLargeError ||
-		error instanceof InvalidPdfError ||
-		error instanceof ExtractionValidationError ||
-		error instanceof ExtractionTimeoutError ||
-		error instanceof ExtractionUpstreamError
+		error instanceof InvalidPdfError
 	) {
 		return error.message;
 	}
@@ -129,8 +121,8 @@ export async function POST(
 		);
 		verifyPdfBytes(bytes, MAX_SYLLABUS_SIZE_BYTES);
 
-		const text = await extractPdfText(bytes);
-		if (!hasSufficientPdfText(text)) {
+		const layout = await extractPdfLayout(bytes);
+		if (!hasSufficientPdfText(layout.text)) {
 			const failed = await failParseJob(
 				user.id,
 				claimed.id,
@@ -142,7 +134,7 @@ export async function POST(
 			return jsonNoStore({ job: failed }, { status: 200 });
 		}
 
-		const extractedItems = await extractDeadlinesFromSyllabusText(text);
+		const extractedItems = parseDeadlinesFromPdfLayout(layout);
 		const completed = await completeParseJob(
 			user.id,
 			claimed.id,

@@ -1,9 +1,5 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	ExtractionTimeoutError,
-	ExtractionValidationError,
-} from "@/lib/ai/syllabus-extractor";
 import { UnauthenticatedError } from "@/lib/auth/session";
 import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 import type { ParseJobDTO } from "@/lib/syllabi/validation";
@@ -14,8 +10,8 @@ const mockClaimParseJobForParsing = vi.fn();
 const mockCompleteParseJob = vi.fn();
 const mockFailParseJob = vi.fn();
 const mockReadSyllabusBytesBounded = vi.fn();
-const mockExtractPdfText = vi.fn();
-const mockExtractDeadlinesFromSyllabusText = vi.fn();
+const mockExtractPdfLayout = vi.fn();
+const mockParseDeadlinesFromPdfLayout = vi.fn();
 
 vi.mock("@/lib/auth/session", async () => {
 	const actual =
@@ -62,20 +58,14 @@ vi.mock("@/lib/syllabi/pdf", async () => {
 		);
 	return {
 		...actual,
-		extractPdfText: (...args: unknown[]) => mockExtractPdfText(...args),
+		extractPdfLayout: (...args: unknown[]) => mockExtractPdfLayout(...args),
 	};
 });
 
-vi.mock("@/lib/ai/syllabus-extractor", async () => {
-	const actual = await vi.importActual<
-		typeof import("@/lib/ai/syllabus-extractor")
-	>("@/lib/ai/syllabus-extractor");
-	return {
-		...actual,
-		extractDeadlinesFromSyllabusText: (...args: unknown[]) =>
-			mockExtractDeadlinesFromSyllabusText(...args),
-	};
-});
+vi.mock("@/lib/syllabi/parser", () => ({
+	parseDeadlinesFromPdfLayout: (...args: unknown[]) =>
+		mockParseDeadlinesFromPdfLayout(...args),
+}));
 
 import { POST } from "./route";
 
@@ -131,9 +121,20 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 			status: "parsing",
 		});
 		mockReadSyllabusBytesBounded.mockResolvedValue(VALID_PDF_BYTES);
-		mockExtractPdfText.mockResolvedValue(
-			"ORGO 201 Midterm Exam scheduled for October 15, 2026 worth 25%.",
-		);
+		mockExtractPdfLayout.mockResolvedValue({
+			totalPages: 1,
+			lines: [
+				{
+					page: 1,
+					y: 700,
+					cells: [
+						"ORGO 201 Midterm Exam scheduled for October 15, 2026 worth 25%.",
+					],
+					text: "ORGO 201 Midterm Exam scheduled for October 15, 2026 worth 25%.",
+				},
+			],
+			text: "ORGO 201 Midterm Exam scheduled for October 15, 2026 worth 25%.",
+		});
 	});
 
 	it("returns 401 before validating jobId", async () => {
@@ -172,11 +173,15 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 			makeContext(JOB_ID),
 		);
 		expect(response.status).toBe(409);
-		expect(mockExtractDeadlinesFromSyllabusText).not.toHaveBeenCalled();
+		expect(mockParseDeadlinesFromPdfLayout).not.toHaveBeenCalled();
 	});
 
-	it("fails job cleanly without calling AI when PDF has fewer than 20 non-whitespace chars", async () => {
-		mockExtractPdfText.mockResolvedValue("   too   short   ");
+	it("fails job cleanly without parsing when PDF has fewer than 20 non-whitespace chars", async () => {
+		mockExtractPdfLayout.mockResolvedValue({
+			totalPages: 1,
+			lines: [],
+			text: "   too   short   ",
+		});
 		const failedDTO = makeJobDTO({
 			status: "failed",
 			extractedItems: null,
@@ -196,11 +201,11 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 		expect(response.status).toBe(200);
 		expect(body.job.status).toBe("failed");
 		expect(body.job.errorMessage).toMatch(/selectable text/i);
-		expect(mockExtractDeadlinesFromSyllabusText).not.toHaveBeenCalled();
+		expect(mockParseDeadlinesFromPdfLayout).not.toHaveBeenCalled();
 		expect(mockFailParseJob).toHaveBeenCalledTimes(1);
 	});
 
-	it("transitions job to failed on invalid PDF magic bytes, AI validation error, or timeout", async () => {
+	it("transitions job to failed on invalid PDF magic bytes", async () => {
 		mockReadSyllabusBytesBounded.mockResolvedValueOnce(
 			new TextEncoder().encode("<html>bad</html>"),
 		);
@@ -218,45 +223,9 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 			makeContext(JOB_ID),
 		);
 		expect((await badPdfRes.json()).job.status).toBe("failed");
-
-		mockExtractDeadlinesFromSyllabusText.mockRejectedValueOnce(
-			new ExtractionValidationError(),
-		);
-		mockFailParseJob.mockResolvedValueOnce(
-			makeJobDTO({
-				status: "failed",
-				extractedItems: null,
-				errorMessage: "AI extraction returned invalid deadline data.",
-			}),
-		);
-		const invalidAiRes = await POST(
-			new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
-				method: "POST",
-			}),
-			makeContext(JOB_ID),
-		);
-		expect((await invalidAiRes.json()).job.status).toBe("failed");
-
-		mockExtractDeadlinesFromSyllabusText.mockRejectedValueOnce(
-			new ExtractionTimeoutError(),
-		);
-		mockFailParseJob.mockResolvedValueOnce(
-			makeJobDTO({
-				status: "failed",
-				extractedItems: null,
-				errorMessage: "AI extraction timed out. Please try again.",
-			}),
-		);
-		const timeoutRes = await POST(
-			new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
-				method: "POST",
-			}),
-			makeContext(JOB_ID),
-		);
-		expect((await timeoutRes.json()).job.status).toBe("failed");
 	});
 
-	it("completes parsing and returns finalized DTO without userId or r2ObjectKey", async () => {
+	it("completes parsing locally and returns finalized DTO without userId or r2ObjectKey", async () => {
 		const drafts = [
 			{
 				title: "Midterm Exam",
@@ -265,7 +234,7 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 				weightPct: 25,
 			},
 		];
-		mockExtractDeadlinesFromSyllabusText.mockResolvedValue(drafts);
+		mockParseDeadlinesFromPdfLayout.mockReturnValue(drafts);
 		mockCompleteParseJob.mockResolvedValue(
 			makeJobDTO({ status: "completed", extractedItems: drafts }),
 		);

@@ -3,6 +3,7 @@ import {
 	hasPdfMagicBytes,
 	hasSufficientPdfText,
 	InvalidPdfError,
+	reconstructLinesFromPageSpans,
 	sanitizePdfText,
 	verifyPdfBytes,
 } from "./pdf";
@@ -38,5 +39,20 @@ describe("pdf helpers", () => {
 		expect(hasSufficientPdfText("Midterm Exam Oct 15 worth 25% of grade")).toBe(
 			true,
 		);
+	});
+
+	it("reconstructs rows and table columns from positional PDF spans", () => {
+		const lines = reconstructLinesFromPageSpans(1, [
+			{ str: "Oct", x: 50, y: 700, width: 18, height: 10 },
+			{ str: "15", x: 72, y: 700, width: 12, height: 10 },
+			{ str: "Midterm Exam", x: 200, y: 700, width: 70, height: 10 },
+			{ str: "25%", x: 400, y: 700, width: 20, height: 10 },
+			{ str: "Nov 1", x: 50, y: 680, width: 30, height: 10 },
+			{ str: "Lab 2", x: 200, y: 680, width: 30, height: 10 },
+		]);
+
+		expect(lines).toHaveLength(2);
+		expect(lines[0]?.cells).toEqual(["Oct 15", "Midterm Exam", "25%"]);
+		expect(lines[1]?.cells).toEqual(["Nov 1", "Lab 2"]);
 	});
 });

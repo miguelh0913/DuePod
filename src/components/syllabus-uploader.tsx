@@ -357,8 +357,8 @@ export function SyllabusUploader({
 						Import Syllabus PDF
 					</h2>
 					<p className="font-mono text-[10px] text-[var(--dp-muted)]">
-						Upload a PDF (max 10 MB), review extracted items, then commit to
-						your semester.
+						Layout-aware local PDF parser (instant, no AI rate limits). Upload a
+						PDF (max 10 MB), review extracted items, then save to your semester.
 					</p>
 				</div>
 			</div>
