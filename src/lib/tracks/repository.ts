@@ -157,14 +157,23 @@ export async function markTrackReady(
 	trackId: string,
 	fileSizeBytes: number,
 	db?: Database,
+	verifiedObjectKey?: string,
 ): Promise<InternalTrack | null> {
 	const client = db ?? getDb();
+	const setValues: {
+		status: "ready";
+		fileSizeBytes: number;
+		r2ObjectKey?: string;
+	} = {
+		status: "ready",
+		fileSizeBytes,
+	};
+	if (verifiedObjectKey) {
+		setValues.r2ObjectKey = verifiedObjectKey;
+	}
 	const [updated] = await client
 		.update(tracks)
-		.set({
-			status: "ready",
-			fileSizeBytes,
-		})
+		.set(setValues)
 		.where(
 			and(
 				eq(tracks.id, trackId),

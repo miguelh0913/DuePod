@@ -4,12 +4,14 @@ import {
 	mkdir,
 	open,
 	readFile,
+	rename,
 	stat,
 	unlink,
 	writeFile,
 } from "node:fs/promises";
 import path from "node:path";
 import {
+	CopyObjectCommand,
 	DeleteObjectCommand,
 	GetObjectCommand,
 	HeadObjectCommand,
@@ -31,7 +33,7 @@ const SYLLABUS_KEY_REGEX =
 	/^syllabi\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/i;
 
 const TRACK_KEY_REGEX =
-	/^tracks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3$/i;
+	/^tracks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:verified\/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3$/i;
 
 export class TrackObjectNotFoundError extends Error {
 	constructor() {
@@ -127,9 +129,22 @@ export function getR2Config(): R2Config {
 		);
 	}
 
+	const endpoint =
+		explicitEndpoint || `https://${accountId}.r2.cloudflarestorage.com`;
+	if (process.env.NODE_ENV === "production") {
+		let parsed: URL;
+		try {
+			parsed = new URL(endpoint);
+		} catch {
+			throw new Error("R2_ENDPOINT must be a valid HTTPS URL in production.");
+		}
+		if (parsed.protocol !== "https:") {
+			throw new Error("R2_ENDPOINT must use HTTPS in production.");
+		}
+	}
+
 	return {
-		endpoint:
-			explicitEndpoint || `https://${accountId}.r2.cloudflarestorage.com`,
+		endpoint,
 		region,
 		forcePathStyle,
 		accessKeyId,
@@ -366,6 +381,15 @@ export function generateTrackObjectKey(userId: string): string {
 	return key;
 }
 
+export function generateVerifiedTrackObjectKey(
+	userId: string,
+	trackId: string,
+): string {
+	const key = `tracks/${userId}/verified/${trackId}.mp3`;
+	assertValidTrackObjectKey(key);
+	return key;
+}
+
 export async function createPresignedTrackUpload(params: {
 	trackId: string;
 	key: string;
@@ -410,6 +434,7 @@ export async function createPresignedTrackDownloadUrl(
 		Bucket: config.bucketName,
 		Key: key,
 		ResponseContentType: "audio/mpeg",
+		ResponseContentDisposition: 'inline; filename="track.mp3"',
 	});
 	return getSignedUrl(client, command, {
 		expiresIn: TRACK_STREAM_EXPIRES_IN_SECONDS,
@@ -560,6 +585,112 @@ export async function readLocalTrackSlice(
 		return new Uint8Array(buffer.subarray(0, bytesRead));
 	} finally {
 		await handle.close();
+	}
+}
+
+export async function readTrackRangeBytes(
+	key: string,
+	start: number,
+	length: number,
+	baseDir?: string,
+): Promise<Uint8Array> {
+	assertValidTrackObjectKey(key);
+	if (start < 0 || length <= 0) {
+		return new Uint8Array(0);
+	}
+	const cappedLength = Math.min(length, 4096);
+
+	if (process.env.NODE_ENV === "production" || isR2Configured()) {
+		const config = getR2Config();
+		const client = createR2Client(config);
+		const rangeEnd = start + cappedLength - 1;
+		const response = await client.send(
+			new GetObjectCommand({
+				Bucket: config.bucketName,
+				Key: key,
+				Range: `bytes=${start}-${rangeEnd}`,
+			}),
+		);
+		if (!response.Body) {
+			return new Uint8Array(0);
+		}
+		return readStreamBounded(
+			response.Body as AsyncIterable<Uint8Array>,
+			cappedLength,
+		);
+	}
+
+	const targetPath = resolveLocalTrackPath(key, baseDir);
+	const handle = await open(/*turbopackIgnore: true*/ targetPath, "r");
+	try {
+		const buffer = Buffer.alloc(cappedLength);
+		const { bytesRead } = await handle.read(buffer, 0, cappedLength, start);
+		return new Uint8Array(buffer.subarray(0, bytesRead));
+	} finally {
+		await handle.close();
+	}
+}
+
+export async function promoteVerifiedTrackObject(
+	sourceKey: string,
+	destKey: string,
+	baseDir?: string,
+): Promise<void> {
+	assertValidTrackObjectKey(sourceKey);
+	assertValidTrackObjectKey(destKey);
+	if (sourceKey === destKey) {
+		return;
+	}
+
+	if (process.env.NODE_ENV === "production" || isR2Configured()) {
+		const config = getR2Config();
+		const client = createR2Client(config);
+		await client.send(
+			new CopyObjectCommand({
+				Bucket: config.bucketName,
+				CopySource: `${config.bucketName}/${sourceKey}`,
+				Key: destKey,
+				ContentType: "audio/mpeg",
+				MetadataDirective: "REPLACE",
+			}),
+		);
+		await deleteTrackObjectBestEffort(sourceKey, baseDir);
+		return;
+	}
+
+	const sourcePath = resolveLocalTrackPath(sourceKey, baseDir);
+	const destPath = resolveLocalTrackPath(destKey, baseDir);
+	await mkdir(path.dirname(destPath), { recursive: true });
+	await rename(/*turbopackIgnore: true*/ sourcePath, destPath);
+}
+
+export async function deleteSyllabusObjectBestEffort(
+	key: string,
+	baseDir?: string,
+): Promise<void> {
+	assertValidSyllabusObjectKey(key);
+	try {
+		if (process.env.NODE_ENV === "production" || isR2Configured()) {
+			const config = getR2Config();
+			const client = createR2Client(config);
+			await client.send(
+				new DeleteObjectCommand({
+					Bucket: config.bucketName,
+					Key: key,
+				}),
+			);
+			return;
+		}
+		const targetPath = resolveLocalSyllabusPath(key, baseDir);
+		await unlink(/*turbopackIgnore: true*/ targetPath);
+	} catch (error) {
+		const code =
+			error && typeof error === "object" && "code" in error
+				? String((error as { code?: unknown }).code)
+				: "";
+		if (code !== "ENOENT") {
+			console.error("[storage] best-effort syllabus delete failed:", error);
+		}
 	}
 }
 

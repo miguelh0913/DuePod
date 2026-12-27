@@ -11,16 +11,29 @@ import {
 const DEV_ONLY_AUTH_SECRET =
 	"dev-only-insecure-auth-secret-do-not-use-in-production";
 
+const MIN_PROD_AUTH_SECRET_LENGTH = 32;
+
 function getAuthSecret(): string {
 	const secret = process.env.AUTH_SECRET?.trim();
-	if (secret) {
+	if (process.env.NODE_ENV === "production") {
+		if (!secret) {
+			throw new Error(
+				"AUTH_SECRET environment variable is required in production.",
+			);
+		}
+		if (
+			secret === DEV_ONLY_AUTH_SECRET ||
+			secret.length < MIN_PROD_AUTH_SECRET_LENGTH
+		) {
+			throw new Error(
+				`AUTH_SECRET must be at least ${MIN_PROD_AUTH_SECRET_LENGTH} characters in production.`,
+			);
+		}
 		return secret;
 	}
 
-	if (process.env.NODE_ENV === "production") {
-		throw new Error(
-			"AUTH_SECRET environment variable is required in production.",
-		);
+	if (secret) {
+		return secret;
 	}
 
 	return DEV_ONLY_AUTH_SECRET;

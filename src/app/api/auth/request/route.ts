@@ -7,7 +7,12 @@ import {
 	OTP_TTL_MS,
 	requestAuthSchema,
 } from "@/lib/auth/validation";
-import { internalErrorResponse, jsonNoStore } from "@/lib/http/responses";
+import {
+	internalErrorResponse,
+	jsonNoStore,
+	readJsonBounded,
+	verifySameOrigin,
+} from "@/lib/http/responses";
 import {
 	enforceRateLimit,
 	getClientIp,
@@ -15,6 +20,11 @@ import {
 } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	const ipLimitResponse = await enforceRateLimit(
 		"authRequestIp",
 		getClientIp(request.headers),
@@ -23,12 +33,11 @@ export async function POST(request: NextRequest) {
 		return ipLimitResponse;
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsed = requestAuthSchema.safeParse(body);
 	if (!parsed.success) {

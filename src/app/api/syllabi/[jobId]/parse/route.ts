@@ -8,9 +8,11 @@ import {
 	internalErrorResponse,
 	jsonNoStore,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
+	deleteSyllabusObjectBestEffort,
 	readSyllabusBytesBounded,
 	SyllabusObjectNotFoundError,
 	SyllabusTooLargeError,
@@ -56,9 +58,14 @@ function getSanitizedParseErrorMessage(error: unknown): string {
 }
 
 export async function POST(
-	_request: NextRequest,
+	request: NextRequest,
 	context: SyllabusParseRouteContext,
 ) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -114,11 +121,13 @@ export async function POST(
 		});
 	}
 
+	let didReadBytes = false;
 	try {
 		const bytes = await readSyllabusBytesBounded(
 			claimed.r2ObjectKey,
 			MAX_SYLLABUS_SIZE_BYTES,
 		);
+		didReadBytes = true;
 		verifyPdfBytes(bytes, MAX_SYLLABUS_SIZE_BYTES);
 
 		const layout = await extractPdfLayout(bytes);
@@ -163,6 +172,10 @@ export async function POST(
 				failError,
 				{ noStore: true },
 			);
+		}
+	} finally {
+		if (didReadBytes) {
+			await deleteSyllabusObjectBestEffort(claimed.r2ObjectKey);
 		}
 	}
 }

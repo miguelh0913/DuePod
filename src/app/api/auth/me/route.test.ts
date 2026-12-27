@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockGetSessionUser = vi.fn();
@@ -23,7 +24,9 @@ describe("GET /api/auth/me", () => {
 	it("returns 401 with no-store when unauthenticated", async () => {
 		mockGetSessionUser.mockResolvedValue(null);
 
-		const response = await GET();
+		const response = await GET(
+			new NextRequest("http://localhost:3000/api/auth/me"),
+		);
 		const body = await response.json();
 
 		expect(response.status).toBe(401);
@@ -34,7 +37,9 @@ describe("GET /api/auth/me", () => {
 	it("returns 200 with user and no-store when authenticated", async () => {
 		mockGetSessionUser.mockResolvedValue(SAMPLE_USER);
 
-		const response = await GET();
+		const response = await GET(
+			new NextRequest("http://localhost:3000/api/auth/me"),
+		);
 		const body = await response.json();
 
 		expect(response.status).toBe(200);
@@ -46,7 +51,9 @@ describe("GET /api/auth/me", () => {
 		const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 		mockGetSessionUser.mockRejectedValue(new Error("ECONNREFUSED 5432"));
 
-		const response = await GET();
+		const response = await GET(
+			new NextRequest("http://localhost:3000/api/auth/me"),
+		);
 		const body = await response.json();
 
 		expect(response.status).toBe(500);

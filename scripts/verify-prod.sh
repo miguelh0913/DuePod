@@ -172,6 +172,7 @@ check_unauth() {
 
 check_unauth "GET" "/api/auth/me"
 check_unauth "PATCH" "/api/profile/handle"
+check_unauth "PATCH" "/api/profile/mood"
 check_unauth "PATCH" "/api/profile/theme"
 check_unauth "GET" "/api/courses"
 check_unauth "POST" "/api/courses"
@@ -186,6 +187,12 @@ check_unauth "POST" "/api/deadlines/batch"
 check_unauth "POST" "/api/syllabi/presign"
 check_unauth "GET" "/api/syllabi/$DUMMY_UUID"
 check_unauth "POST" "/api/syllabi/$DUMMY_UUID/parse"
+check_unauth "GET" "/api/tracks"
+check_unauth "POST" "/api/tracks/presign"
+check_unauth "POST" "/api/tracks/$DUMMY_UUID/complete"
+check_unauth "GET" "/api/tracks/$DUMMY_UUID/stream"
+check_unauth "PATCH" "/api/tracks/$DUMMY_UUID"
+check_unauth "DELETE" "/api/tracks/$DUMMY_UUID"
 
 echo ""
 echo "--- 3. Dev-only Upload Route Lock-out ---"
@@ -195,6 +202,12 @@ UPLOAD_BODY="$TMPDIR_WORK/upload.body"
 UPLOAD_CODE="$(curl -sS -X PUT -H "Content-Type: application/pdf" --data-binary "%PDF-1.7" -D "$UPLOAD_HDR" -o "$UPLOAD_BODY" -w "%{http_code}" "$BASE_URL/api/syllabi/$DUMMY_UUID/upload")"
 assert_status "PUT /api/syllabi/:jobId/upload blocked in prod" "404" "$UPLOAD_CODE"
 assert_no_store "PUT /api/syllabi/:jobId/upload" "$UPLOAD_HDR"
+
+TRACK_UPLOAD_HDR="$TMPDIR_WORK/track_upload.hdr"
+TRACK_UPLOAD_BODY="$TMPDIR_WORK/track_upload.body"
+TRACK_UPLOAD_CODE="$(curl -sS -X PUT -H "Content-Type: audio/mpeg" --data-binary "ID3" -D "$TRACK_UPLOAD_HDR" -o "$TRACK_UPLOAD_BODY" -w "%{http_code}" "$BASE_URL/api/tracks/$DUMMY_UUID/upload")"
+assert_status "PUT /api/tracks/:trackId/upload blocked in prod" "404" "$TRACK_UPLOAD_CODE"
+assert_no_store "PUT /api/tracks/:trackId/upload" "$TRACK_UPLOAD_HDR"
 
 if [[ "$UNAUTH_ONLY" -eq 1 ]]; then
 	echo ""

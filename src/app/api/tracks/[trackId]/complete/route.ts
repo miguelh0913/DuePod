@@ -8,15 +8,23 @@ import {
 	internalErrorResponse,
 	jsonNoStore,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
 	deleteTrackObjectBestEffort,
+	generateVerifiedTrackObjectKey,
 	inspectTrackObject,
+	promoteVerifiedTrackObject,
+	readTrackRangeBytes,
 	TrackObjectNotFoundError,
 	TrackTooLargeError,
 } from "@/lib/storage/r2";
-import { hasMp3Signature } from "@/lib/tracks/mp3";
+import {
+	getId3v2AudioOffset,
+	hasMp3Signature,
+	hasMpegLayer3FrameSync,
+} from "@/lib/tracks/mp3";
 import {
 	failTrack,
 	getTrackRowForUser,
@@ -33,9 +41,14 @@ interface TrackCompleteRouteContext {
 }
 
 export async function POST(
-	_request: NextRequest,
+	request: NextRequest,
 	context: TrackCompleteRouteContext,
 ) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -89,20 +102,49 @@ export async function POST(
 			MAX_TRACK_SIZE_BYTES,
 		);
 
-		if (!hasMp3Signature(headerBytes)) {
+		let isValidMp3 = hasMp3Signature(headerBytes);
+		if (!isValidMp3) {
+			// Legitimate MP3s may carry large ID3v2 tags (e.g. embedded album art) beyond the first 4 KB.
+			const id3Offset = getId3v2AudioOffset(headerBytes);
+			if (
+				id3Offset !== null &&
+				id3Offset >= headerBytes.byteLength &&
+				id3Offset < sizeBytes
+			) {
+				const audioSlice = await readTrackRangeBytes(
+					track.r2ObjectKey,
+					id3Offset,
+					4096,
+				);
+				isValidMp3 = hasMpegLayer3FrameSync(audioSlice, 0);
+			}
+		}
+
+		if (!isValidMp3) {
 			await failTrack(user.id, track.id);
 			await deleteTrackObjectBestEffort(track.r2ObjectKey);
 			return jsonNoStore(
 				{
 					error:
-						"Uploaded file is not a valid MP3 audio file (missing ID3 or MPEG Layer III header).",
+						"Uploaded file is not a valid MP3 audio file (missing ID3 and MPEG Layer III frame header).",
 				},
 				{ status: 400 },
 			);
 		}
 
-		const updated = await markTrackReady(user.id, track.id, sizeBytes);
+		// Promote verified object to an immutable key so the presigned PUT URL can never overwrite it.
+		const verifiedKey = generateVerifiedTrackObjectKey(user.id, track.id);
+		await promoteVerifiedTrackObject(track.r2ObjectKey, verifiedKey);
+
+		const updated = await markTrackReady(
+			user.id,
+			track.id,
+			sizeBytes,
+			undefined,
+			verifiedKey,
+		);
 		if (!updated) {
+			await deleteTrackObjectBestEffort(verifiedKey);
 			return jsonNoStore(
 				{ error: "Track could not be finalized." },
 				{ status: 409 },

@@ -8,7 +8,9 @@ import {
 	internalErrorResponse,
 	jsonNoStore,
 	NO_STORE_HEADERS,
+	readJsonBounded,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { deleteTrackObjectBestEffort } from "@/lib/storage/r2";
@@ -31,6 +33,11 @@ export async function PATCH(
 	request: NextRequest,
 	context: TrackItemRouteContext,
 ) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -60,12 +67,11 @@ export async function PATCH(
 		);
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsedBody = updateTrackSchema.safeParse(body);
 	if (!parsedBody.success) {
@@ -105,9 +111,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-	_request: NextRequest,
+	request: NextRequest,
 	context: TrackItemRouteContext,
 ) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();

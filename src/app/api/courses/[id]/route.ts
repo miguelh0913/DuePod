@@ -17,7 +17,9 @@ import {
 	internalErrorResponse,
 	jsonNoStore,
 	NO_STORE_HEADERS,
+	readJsonBounded,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
@@ -26,6 +28,11 @@ interface CourseRouteContext {
 }
 
 export async function PATCH(request: NextRequest, context: CourseRouteContext) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -55,12 +62,11 @@ export async function PATCH(request: NextRequest, context: CourseRouteContext) {
 		);
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsedBody = updateCourseSchema.safeParse(body);
 	if (!parsedBody.success) {
@@ -91,9 +97,14 @@ export async function PATCH(request: NextRequest, context: CourseRouteContext) {
 }
 
 export async function DELETE(
-	_request: NextRequest,
+	request: NextRequest,
 	context: CourseRouteContext,
 ) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAX_TRACK_SIZE_BYTES = 15 * 1024 * 1024;
 export const MAX_TRACKS_PER_USER = 20;
-export const TRACK_PRESIGN_EXPIRES_IN_SECONDS = 300;
+export const TRACK_PRESIGN_EXPIRES_IN_SECONDS = 120;
 export const TRACK_STREAM_EXPIRES_IN_SECONDS = 3600;
 export const TRACK_TITLE_MAX_LENGTH = 120;
 export const TRACK_ARTIST_MAX_LENGTH = 80;

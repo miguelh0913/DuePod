@@ -10,6 +10,7 @@ const mockClaimParseJobForParsing = vi.fn();
 const mockCompleteParseJob = vi.fn();
 const mockFailParseJob = vi.fn();
 const mockReadSyllabusBytesBounded = vi.fn();
+const mockDeleteSyllabusObjectBestEffort = vi.fn();
 const mockExtractPdfLayout = vi.fn();
 const mockParseDeadlinesFromPdfLayout = vi.fn();
 
@@ -48,6 +49,8 @@ vi.mock("@/lib/storage/r2", async () => {
 		...actual,
 		readSyllabusBytesBounded: (...args: unknown[]) =>
 			mockReadSyllabusBytesBounded(...args),
+		deleteSyllabusObjectBestEffort: (...args: unknown[]) =>
+			mockDeleteSyllabusObjectBestEffort(...args),
 	};
 });
 
@@ -121,6 +124,7 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 			status: "parsing",
 		});
 		mockReadSyllabusBytesBounded.mockResolvedValue(VALID_PDF_BYTES);
+		mockDeleteSyllabusObjectBestEffort.mockResolvedValue(undefined);
 		mockExtractPdfLayout.mockResolvedValue({
 			totalPages: 1,
 			lines: [

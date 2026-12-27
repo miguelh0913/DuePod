@@ -7,7 +7,9 @@ import {
 import {
 	internalErrorResponse,
 	jsonNoStore,
+	readJsonBounded,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
@@ -29,6 +31,11 @@ import {
 } from "@/lib/tracks/validation";
 
 export async function POST(request: NextRequest) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -46,12 +53,11 @@ export async function POST(request: NextRequest) {
 		return rateLimitResponse;
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsed = presignTrackUploadSchema.safeParse(body);
 	if (!parsed.success) {

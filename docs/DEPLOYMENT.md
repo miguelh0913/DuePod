@@ -23,11 +23,8 @@ Set all variables in **Vercel Project Settings → Environment Variables** for *
 | `R2_ENDPOINT`              | Optional         | Custom HTTPS endpoint override (e.g., Neon Object Storage). **Must be set at build time** on Vercel so `next.config.ts` includes its origin in the static `Content-Security-Policy` `connect-src` header. |
 | `R2_REGION`                | Optional         | S3 signing region. Defaults to `auto` (Cloudflare R2); set to the bucket region (e.g., `us-east-1`) for Neon Object Storage.                                                                              |
 | `R2_FORCE_PATH_STYLE`      | Optional         | Set to `true` for path-style S3 endpoints such as Neon Object Storage. Defaults to `false` for Cloudflare R2.                                                                                             |
-| `AI_API_KEY`               | Yes              | API key for OpenAI-compatible syllabus extraction provider.                                                                                                                                               |
-| `AI_MODEL`                 | Optional         | Defaults to `gpt-4o-mini`.                                                                                                                                                                                |
-| `AI_BASE_URL`              | Optional         | Defaults to `https://api.openai.com/v1`.                                                                                                                                                                  |
 
-> **Note:** `LOCAL_UPLOAD_DIR` is ignored in production. `PUT /api/syllabi/[jobId]/upload` is hard-disabled (`404`) whenever `NODE_ENV === "production"` or R2 is configured.
+> **Note:** `LOCAL_UPLOAD_DIR` is ignored in production. `PUT /api/syllabi/[jobId]/upload` and `PUT /api/tracks/[trackId]/upload` are hard-disabled (`404`) whenever `NODE_ENV === "production"` or R2 is configured.
 
 ---
 

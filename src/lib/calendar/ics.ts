@@ -32,7 +32,11 @@ export function escapeIcsText(raw: string): string {
 		}
 		if (
 			codePoint === 0x0a || // LF (escaped below to literal \n)
-			(codePoint >= 0x20 && codePoint !== 0x7f)
+			(codePoint >= 0x20 &&
+				codePoint !== 0x7f &&
+				codePoint !== 0x85 &&
+				codePoint !== 0x2028 &&
+				codePoint !== 0x2029)
 		) {
 			cleaned += char;
 		}

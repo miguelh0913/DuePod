@@ -1,7 +1,9 @@
 import "server-only";
-import { extractTextItems } from "unpdf";
+import { extractTextItems, getDocumentProxy } from "unpdf";
 import {
+	MAX_PDF_LINES,
 	MAX_PDF_TEXT_CHARS,
+	MAX_SYLLABUS_PAGES,
 	MAX_SYLLABUS_SIZE_BYTES,
 	MIN_PDF_TEXT_NON_WS_CHARS,
 } from "./validation";
@@ -187,21 +189,48 @@ export function reconstructLinesFromPageSpans(
 
 export async function extractPdfLayout(bytes: Uint8Array): Promise<PdfLayout> {
 	verifyPdfBytes(bytes);
-	const result = await extractTextItems(new Uint8Array(bytes));
-	const allLines: PdfLayoutLine[] = [];
+	const pdf = await getDocumentProxy(new Uint8Array(bytes));
+	try {
+		if (pdf.numPages > MAX_SYLLABUS_PAGES) {
+			throw new InvalidPdfError(
+				`PDF exceeds the maximum supported page count (${MAX_SYLLABUS_PAGES} pages).`,
+			);
+		}
 
-	for (let pageIdx = 0; pageIdx < result.items.length; pageIdx += 1) {
-		const pageSpans = result.items[pageIdx] ?? [];
-		const pageLines = reconstructLinesFromPageSpans(pageIdx + 1, pageSpans);
-		allLines.push(...pageLines);
+		const result = await extractTextItems(pdf);
+		const allLines: PdfLayoutLine[] = [];
+		let accumulatedChars = 0;
+
+		for (let pageIdx = 0; pageIdx < result.items.length; pageIdx += 1) {
+			if (
+				allLines.length >= MAX_PDF_LINES ||
+				accumulatedChars >= MAX_PDF_TEXT_CHARS
+			) {
+				break;
+			}
+			const pageSpans = result.items[pageIdx] ?? [];
+			const pageLines = reconstructLinesFromPageSpans(pageIdx + 1, pageSpans);
+			for (const line of pageLines) {
+				if (
+					allLines.length >= MAX_PDF_LINES ||
+					accumulatedChars >= MAX_PDF_TEXT_CHARS
+				) {
+					break;
+				}
+				allLines.push(line);
+				accumulatedChars += line.text.length + 1;
+			}
+		}
+
+		const rawText = allLines.map((line) => line.text).join("\n");
+		return {
+			totalPages: result.totalPages,
+			lines: allLines,
+			text: sanitizePdfText(rawText),
+		};
+	} finally {
+		await pdf.loadingTask?.destroy?.();
 	}
-
-	const rawText = allLines.map((line) => line.text).join("\n");
-	return {
-		totalPages: result.totalPages,
-		lines: allLines,
-		text: sanitizePdfText(rawText),
-	};
 }
 
 export async function extractPdfText(bytes: Uint8Array): Promise<string> {

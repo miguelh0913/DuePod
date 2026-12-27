@@ -6,8 +6,10 @@ export const MAX_EXTRACTED_ITEMS = 50;
 export const MAX_BATCH_DEADLINES = 50;
 export const MAX_PARSE_JOBS_PER_HOUR = 5;
 export const MAX_PDF_TEXT_CHARS = 60_000;
+export const MAX_SYLLABUS_PAGES = 50;
+export const MAX_PDF_LINES = 5_000;
 export const MIN_PDF_TEXT_NON_WS_CHARS = 20;
-export const PRESIGN_EXPIRES_IN_SECONDS = 300;
+export const PRESIGN_EXPIRES_IN_SECONDS = 120;
 export const PARSE_JOB_WINDOW_MS = 60 * 60 * 1000;
 
 export const parseJobStatusSchema = z.enum([

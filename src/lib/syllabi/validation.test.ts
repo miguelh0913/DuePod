@@ -74,7 +74,7 @@ describe("syllabi validation", () => {
 		).toBe(false);
 	});
 
-	it("accepts valid AI extraction payloads and rejects malformed/out-of-bounds output", () => {
+	it("accepts valid parser extraction payloads and rejects malformed/out-of-bounds output", () => {
 		expect(
 			extractionResultSchema.safeParse({
 				items: [

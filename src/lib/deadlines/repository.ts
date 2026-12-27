@@ -58,7 +58,10 @@ export async function listDeadlines(
 			completedAt: deadlines.completedAt,
 		})
 		.from(deadlines)
-		.innerJoin(courses, eq(deadlines.courseId, courses.id))
+		.innerJoin(
+			courses,
+			and(eq(deadlines.courseId, courses.id), eq(courses.userId, userId)),
+		)
 		.where(whereClause)
 		.orderBy(asc(deadlines.dueAt));
 
@@ -117,7 +120,10 @@ export async function listDeadlinesForExport(
 			completedAt: deadlines.completedAt,
 		})
 		.from(deadlines)
-		.innerJoin(courses, eq(deadlines.courseId, courses.id))
+		.innerJoin(
+			courses,
+			and(eq(deadlines.courseId, courses.id), eq(courses.userId, userId)),
+		)
 		.where(and(...conditions))
 		.orderBy(asc(deadlines.dueAt), asc(deadlines.id));
 

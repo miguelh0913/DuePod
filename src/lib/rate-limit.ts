@@ -14,10 +14,12 @@ export type RateLimiterName =
 	| "authRequestEmail"
 	| "authVerifyIp"
 	| "authVerifyEmail"
+	| "authMeIp"
 	| "userWrite"
 	| "logout"
 	| "syllabusBurst"
 	| "trackUpload"
+	| "trackStream"
 	| "calendarExport";
 
 export type RateLimitFailureMode = "closed" | "open";
@@ -59,6 +61,13 @@ export const RATE_LIMIT_SPECS: Record<RateLimiterName, LimiterSpec> = {
 		windowDuration: "15 m",
 		failureMode: "closed",
 	},
+	authMeIp: {
+		prefix: "duepod:rl:auth-me-ip",
+		limit: 120,
+		windowMs: 60 * 1000,
+		windowDuration: "1 m",
+		failureMode: "open",
+	},
 	userWrite: {
 		prefix: "duepod:rl:user-write",
 		limit: 60,
@@ -86,6 +95,13 @@ export const RATE_LIMIT_SPECS: Record<RateLimiterName, LimiterSpec> = {
 		windowMs: 10 * 60 * 1000,
 		windowDuration: "10 m",
 		failureMode: "closed",
+	},
+	trackStream: {
+		prefix: "duepod:rl:track-stream",
+		limit: 120,
+		windowMs: 60 * 1000,
+		windowDuration: "1 m",
+		failureMode: "open",
 	},
 	calendarExport: {
 		prefix: "duepod:rl:calendar-export",
@@ -134,6 +150,11 @@ function sanitizeIpCandidate(raw: string | undefined): string | null {
 	return candidate;
 }
 
+/**
+ * Derives the client IP from edge proxy headers.
+ * Production deployments must run behind a proxy that overwrites x-real-ip (e.g. Vercel);
+ * if self-hosting behind a proxy that only appends X-Forwarded-For, replace with trusted-hop parsing.
+ */
 export function getClientIp(headers: Headers): string {
 	const realIp = sanitizeIpCandidate(headers.get("x-real-ip") ?? undefined);
 	if (realIp) {

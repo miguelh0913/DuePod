@@ -384,12 +384,18 @@ function buildGradingWeightLookup(
 		if (!type) continue;
 
 		const norm = normalizeLabelForLookup(labelRaw);
-		if (norm.length >= 3 && !byNormalizedLabel.has(norm)) {
+		if (
+			norm.length >= 3 &&
+			!byNormalizedLabel.has(norm) &&
+			byNormalizedLabel.size < 100
+		) {
 			byNormalizedLabel.set(norm, weight);
 		}
 		const bucket = byType.get(type) ?? [];
-		bucket.push(weight);
-		byType.set(type, bucket);
+		if (bucket.length < 100) {
+			bucket.push(weight);
+			byType.set(type, bucket);
+		}
 	}
 
 	return { byNormalizedLabel, byType };

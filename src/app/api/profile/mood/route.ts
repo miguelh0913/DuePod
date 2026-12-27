@@ -8,12 +8,19 @@ import {
 import {
 	internalErrorResponse,
 	jsonNoStore,
+	readJsonBounded,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import { updateProfileMoodSchema } from "@/lib/mood/emojis";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export async function PATCH(request: NextRequest) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	let user: SessionUser;
 	try {
 		user = await getCurrentUser();
@@ -31,12 +38,11 @@ export async function PATCH(request: NextRequest) {
 		return rateLimitResponse;
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsed = updateProfileMoodSchema.safeParse(body);
 	if (!parsed.success) {

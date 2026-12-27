@@ -9,6 +9,7 @@ import {
 	jsonNoStore,
 	unauthorizedResponse,
 } from "@/lib/http/responses";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
 	createPresignedTrackDownloadUrl,
 	getLocalTrackFileInfo,
@@ -79,6 +80,11 @@ export async function GET(
 			error,
 			{ noStore: true },
 		);
+	}
+
+	const rateLimitResponse = await enforceRateLimit("trackStream", user.id);
+	if (rateLimitResponse) {
+		return rateLimitResponse;
 	}
 
 	const rawParams = await context.params;

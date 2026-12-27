@@ -39,7 +39,9 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
 			setStep("verify");
 			setMessage(
-				`Code sent (valid ${data.expiresInMinutes ?? 10}m). In dev, check the server console.`,
+				process.env.NODE_ENV === "production"
+					? `Code sent to ${email.trim().toLowerCase()} (valid ${data.expiresInMinutes ?? 10}m). Check your inbox.`
+					: `Code sent (valid ${data.expiresInMinutes ?? 10}m). In dev, check the server console.`,
 			);
 		} catch (err) {
 			setError(

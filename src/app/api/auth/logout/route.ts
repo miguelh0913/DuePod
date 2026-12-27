@@ -5,10 +5,19 @@ import {
 	getSessionUserByTokenHash,
 	revokeSessionByTokenHash,
 } from "@/lib/auth/repository";
-import { internalErrorResponse, jsonNoStore } from "@/lib/http/responses";
+import {
+	internalErrorResponse,
+	jsonNoStore,
+	verifySameOrigin,
+} from "@/lib/http/responses";
 import { enforceRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	const rawToken = request.cookies.get(getSessionCookieName())?.value;
 	const tokenHash = rawToken ? hashSessionToken(rawToken) : null;
 	const now = new Date();

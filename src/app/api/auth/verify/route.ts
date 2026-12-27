@@ -14,7 +14,9 @@ import { verifyAuthSchema } from "@/lib/auth/validation";
 import {
 	internalErrorResponse,
 	jsonNoStore,
+	readJsonBounded,
 	unauthorizedResponse,
+	verifySameOrigin,
 } from "@/lib/http/responses";
 import {
 	enforceRateLimit,
@@ -23,6 +25,11 @@ import {
 } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+	const originError = verifySameOrigin(request);
+	if (originError) {
+		return originError;
+	}
+
 	const ipLimitResponse = await enforceRateLimit(
 		"authVerifyIp",
 		getClientIp(request.headers),
@@ -31,12 +38,11 @@ export async function POST(request: NextRequest) {
 		return ipLimitResponse;
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return jsonNoStore({ error: "Invalid JSON body." }, { status: 400 });
+	const jsonResult = await readJsonBounded(request);
+	if (!jsonResult.ok) {
+		return jsonResult.response;
 	}
+	const body = jsonResult.data;
 
 	const parsed = verifyAuthSchema.safeParse(body);
 	if (!parsed.success) {
