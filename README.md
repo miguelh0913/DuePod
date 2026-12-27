@@ -5,29 +5,31 @@
 **Live app:** [https://duepod.fyi](https://duepod.fyi)  
 **Mobile apps:** Coming soon to **Google Play** and the **App Store**
 
-DuePod is a student deadline tracker and syllabus-to-calendar parser wrapped in a late-2000s handheld MP3 player UI—complete with a working click wheel on mobile, glowing progress bars, and a mood badge that escalates from _Chill_ to _Full Panic!!_ as deadlines close in.
+DuePod is a student deadline tracker, syllabus-to-calendar parser, and personal MP3 study jukebox wrapped in a **MySpace × WinRAR** hybrid UI—beveled desktop window chrome, archive-style file tables, an `ONLINE NOW` profile card with a mood status emoji, a persistent mini audio deck, a dynamic stress meter that escalates from _Chill_ to _Full Panic!!_, and a working click wheel on mobile.
 
 ## Features
 
+- **MySpace × WinRAR Hybrid UI** – Beveled 3D window chrome, gradient title bar, menu bar, toolbar, status bar, MySpace checkerboard backdrop, and crisp archive tables on desktop—paired with a recessed LCD screen, compact Now Playing bar, and interactive circular click wheel on mobile.
+- **Mood Status Emoji & Profile Handle** – Pick a custom handle (`xX_name_Xx`) and an allowlisted mood emoji next to your username (e.g., `🎧 vibing`, `💀 dead inside`, `☕ caffeinated`, `🔥 locked in`), persisted to your profile.
+- **MP3 Upload & Built-In Jukebox** – Upload private `.mp3` tracks (`audio/mpeg`, up to 15 MB, max 20 tracks per account) with server-side ID3/MPEG Layer III header validation, persistent playback across views via the sidebar **Audio Deck** and mobile **Now Playing** bar, equalizer bars, seek/volume controls, repeat/shuffle, and Range-aware streaming.
 - **Passwordless `.edu` Sign-In** – Sign in with a 6-digit email OTP code via Resend (`mail.duepod.fyi`).
 - **Syllabus PDF Parsing** – Upload a course syllabus PDF and let AI extract assignments, exams, due dates, and grade weights for quick review and batch saving.
 - **Courses & Deadlines** – Organize deadlines by course with create, edit, complete, and delete flows.
-- **Dynamic Mood Engine** – Automatic stress percentage (`0–100%`) and mood badge (_Chill_ → _Sweating_ → _Full Panic!!_) based on your nearest upcoming deadline, grade weight, and overdue items.
-- **Upcoming & Survived Views** – Track upcoming work and completed milestones, with desktop keyboard navigation (`j`/`k` to move, `Enter` to toggle Survived).
-- **Handheld MP3 Player UI** – Glossy LCD screen paired with an interactive click wheel on mobile.
-- **Y2K Themes & Handle** – Switch between curated theme presets (`emo-dark`, `neon-lime`, `hot-magenta`), toggle scanlines, and customize your handle.
-- **Calendar Export (`.ics`)** – Export upcoming deadlines (optionally filtered by course) with 24-hour reminder alarms.
+- **Dynamic Mood Engine** – Automatic stress percentage (`0–100%`) and segmented mood meter (_Chill_ → _Sweating_ → _Full Panic!!_) based on your nearest upcoming deadline, grade weight, and overdue items.
+- **Wall of Shame & Hall of Fame** – Track upcoming/overdue work and survived milestones, with desktop keyboard navigation (`j`/`k` to move, `Enter` to toggle Survived).
+- **Y2K Skins & Scanlines** – Switch between curated skin presets (`emo-dark`, `neon-lime`, `hot-magenta`) and toggle LCD scanlines.
+- **Calendar Export (`.ics`)** – Export upcoming deadlines with 24-hour reminder alarms.
 
 ## Coming Soon
 
 - **Mobile Apps** – Native apps coming soon to **Google Play** and the **App Store**.
-- **Study Buddies** – `.edu` friend lists and shared study rooms.
+- **Study Buddies** – `.edu` friend lists (Top 8 style) and shared study rooms.
 - **Two-Way Calendar Sync** – Google and Apple Calendar sync (in addition to `.ics` export).
 
 ## Stack
 
 - **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
-- **Database & Storage:** Neon Postgres (Drizzle ORM) and Neon Object Storage (S3-compatible, also compatible with Cloudflare R2)
+- **Database & Storage:** Neon Postgres (Drizzle ORM) and Neon Object Storage (S3-compatible, also compatible with Cloudflare R2) for private PDFs and `.mp3` tracks
 - **Email & Rate Limiting:** Resend (`mail.duepod.fyi`) and Upstash Redis
 - **Syllabus Parsing:** `unpdf` + OpenAI-compatible AI endpoint (configured with Gemini)
 
@@ -41,7 +43,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-In non-production environments, Resend, Upstash Redis, object storage, and the AI provider fall back to local dev adapters when unset (OTP codes log to stdout and uploads write to `.local-uploads`).
+In non-production environments, Resend, Upstash Redis, object storage, and the AI provider fall back to local dev adapters when unset (OTP codes log to stdout and PDF/MP3 uploads write to `.local-uploads`).
 
 ```bash
 pnpm check      # typecheck, Biome lint/format, and Vitest unit/route tests
@@ -49,4 +51,4 @@ pnpm build      # production build
 pnpm test:e2e   # Playwright E2E suite (requires Postgres + migrations)
 ```
 
-For deployment and production configuration details, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+For deployment and production configuration details (including allowing `Content-Type: audio/mpeg` alongside `application/pdf` if your bucket enforces CORS on browser `PUT` uploads), see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
