@@ -1,121 +1,277 @@
 @import "tailwindcss";
 
+/* ═══════════════════════════════════════════════════════════════════
+   DuePod — Frutiger Aero × Windows Vista/7 × Liquid Glass Design System
+   ═══════════════════════════════════════════════════════════════════ */
+
 :root,
-[data-theme="emo-dark"] {
-	--dp-bg: #110c16;
-	--dp-checker: rgba(255, 46, 136, 0.085);
-	--dp-checker-2: rgba(168, 85, 247, 0.05);
-	--dp-chassis: #262230;
-	--dp-chassis-edge: #4e4663;
-	--dp-chassis-hi: #342f42;
-	--dp-panel: #1d1926;
-	--dp-row-alt: #16121f;
-	--dp-row-hover: #2d233d;
-	--dp-bevel-hi: #6e6487;
-	--dp-bevel-soft: #433b56;
-	--dp-bevel-lo: #181421;
-	--dp-bevel-deep: #09070e;
-	--dp-title-a: #6a105c;
-	--dp-title-b: #ff2e88;
+[data-theme="aero-glass"] {
+	/* Luminous sunlit sky & aqua aurora */
+	--dp-bg: #bfe9ff;
+	--dp-sky-1: #e4f8ff;
+	--dp-sky-2: #8ad8ff;
+	--dp-sky-3: #6ce3c6;
+	--dp-sky-4: #a5c9ff;
+	--dp-orb-1: rgba(255, 255, 255, 0.72);
+	--dp-orb-2: rgba(56, 189, 248, 0.35);
+	--dp-orb-3: rgba(45, 212, 191, 0.32);
+
+	/* Frosted white-aqua glass surfaces */
+	--dp-glass: rgba(242, 251, 255, 0.68);
+	--dp-glass-strong: rgba(248, 253, 255, 0.84);
+	--dp-glass-sunken: rgba(226, 243, 252, 0.76);
+	--dp-panel: rgba(255, 255, 255, 0.82);
+	--dp-chassis: rgba(235, 248, 255, 0.7);
+	--dp-chassis-hi: rgba(255, 255, 255, 0.92);
+	--dp-chassis-edge: rgba(21, 94, 138, 0.24);
+	--dp-row-alt: rgba(220, 242, 255, 0.56);
+	--dp-row-hover: rgba(186, 230, 253, 0.75);
+
+	/* Specular glass borders */
+	--dp-bevel-hi: rgba(255, 255, 255, 0.92);
+	--dp-bevel-soft: rgba(255, 255, 255, 0.58);
+	--dp-bevel-lo: rgba(14, 116, 144, 0.22);
+	--dp-bevel-deep: rgba(12, 74, 110, 0.34);
+	--dp-shadow: 0 22px 52px rgba(7, 66, 107, 0.24);
+
+	/* Vista/7 glossy aqua titlebar */
+	--dp-title-a: rgba(12, 132, 199, 0.88);
+	--dp-title-b: rgba(14, 184, 166, 0.86);
 	--dp-title-ink: #ffffff;
-	--dp-lcd-bg: #0a0b12;
-	--dp-lcd-border: #5a5073;
-	--dp-ink: #f4f0ff;
-	--dp-muted: #b1a8c9;
-	--dp-accent: #ff2e88;
-	--dp-accent-ink: #12040b;
-	--dp-accent-2: #d8b4fe;
-	--dp-accent-soft: rgba(255, 46, 136, 0.22);
-	--dp-danger: #ff5577;
-	--dp-danger-soft: rgba(255, 85, 119, 0.2);
-	--dp-warn: #ffd166;
-	--dp-ok: #38e89e;
-	--dp-ok-soft: rgba(56, 232, 158, 0.16);
-	--dp-wheel: #2b2538;
-	--dp-wheel-ring: #675d80;
-	--dp-wheel-center: #14101c;
-	--dp-scanline: rgba(255, 255, 255, 0.055);
-	--dp-online: #3dff7a;
-	--dp-sel-bg: #ff2e88;
-	--dp-sel-ink: #13040c;
+	--dp-title-shadow: 0 1px 2px rgba(3, 39, 64, 0.55);
+
+	/* Crisp recessed Explorer/LCD well */
+	--dp-lcd-bg: rgba(246, 252, 255, 0.9);
+	--dp-lcd-border: rgba(14, 116, 144, 0.32);
+
+	/* High-contrast ocean slate typography */
+	--dp-ink: #0b253a;
+	--dp-muted: #355a75;
+	--dp-accent: #0284c7;
+	--dp-accent-hi: #38bdf8;
+	--dp-accent-ink: #ffffff;
+	--dp-accent-2: #0f766e;
+	--dp-accent-soft: rgba(14, 165, 233, 0.16);
+
+	/* Semantic gel colors */
+	--dp-danger: #be123c;
+	--dp-danger-hi: #fb7185;
+	--dp-danger-soft: rgba(244, 63, 94, 0.14);
+	--dp-warn: #b45309;
+	--dp-warn-hi: #fbbf24;
+	--dp-ok: #047857;
+	--dp-ok-hi: #34d399;
+	--dp-ok-soft: rgba(16, 185, 129, 0.15);
+
+	/* Selection row */
+	--dp-sel-bg: linear-gradient(180deg, #25a7eb 0%, #0279bd 100%);
+	--dp-sel-ink: #ffffff;
+	--dp-sel-border: #0369a1;
+
+	/* Mobile translucent click-wheel */
+	--dp-wheel: rgba(235, 249, 255, 0.82);
+	--dp-wheel-ring: rgba(255, 255, 255, 0.92);
+	--dp-wheel-center: rgba(2, 132, 199, 0.92);
+	--dp-wheel-center-ink: #ffffff;
+
+	/* Subtle glass shimmer lines (when scanlines toggle is on) */
+	--dp-scanline: rgba(14, 116, 144, 0.055);
+	--dp-online: #10b981;
 }
 
 [data-theme="neon-lime"] {
-	--dp-bg: #070f08;
-	--dp-checker: rgba(163, 230, 53, 0.085);
-	--dp-checker-2: rgba(16, 185, 129, 0.055);
-	--dp-chassis: #1a241b;
-	--dp-chassis-edge: #466642;
-	--dp-chassis-hi: #253326;
-	--dp-panel: #131c14;
-	--dp-row-alt: #0f1710;
-	--dp-row-hover: #1e311f;
-	--dp-bevel-hi: #6c9663;
-	--dp-bevel-soft: #354f33;
-	--dp-bevel-lo: #0f170f;
-	--dp-bevel-deep: #040804;
-	--dp-title-a: #154020;
-	--dp-title-b: #84cc16;
-	--dp-title-ink: #071204;
-	--dp-lcd-bg: #060e07;
-	--dp-lcd-border: #65a30d;
-	--dp-ink: #eeffe4;
-	--dp-muted: #a1c495;
-	--dp-accent: #a3e635;
-	--dp-accent-ink: #071102;
-	--dp-accent-2: #5eead4;
-	--dp-accent-soft: rgba(163, 230, 53, 0.22);
-	--dp-danger: #ff5d7a;
-	--dp-danger-soft: rgba(255, 93, 122, 0.2);
-	--dp-warn: #fde047;
-	--dp-ok: #38e89e;
-	--dp-ok-soft: rgba(56, 232, 158, 0.16);
-	--dp-wheel: #1d2c1e;
-	--dp-wheel-ring: #65a30d;
-	--dp-wheel-center: #0b120b;
-	--dp-scanline: rgba(163, 230, 53, 0.065);
-	--dp-online: #a3e635;
-	--dp-sel-bg: #a3e635;
-	--dp-sel-ink: #081203;
+	/* Frutiger Aero meadow-mint & citrus glass */
+	--dp-bg: #ccf7dc;
+	--dp-sky-1: #efffef;
+	--dp-sky-2: #9af0b9;
+	--dp-sky-3: #83e6df;
+	--dp-sky-4: #d8f88a;
+	--dp-orb-1: rgba(255, 255, 255, 0.72);
+	--dp-orb-2: rgba(132, 204, 22, 0.28);
+	--dp-orb-3: rgba(16, 185, 129, 0.3);
+
+	--dp-glass: rgba(244, 255, 246, 0.7);
+	--dp-glass-strong: rgba(250, 255, 250, 0.86);
+	--dp-glass-sunken: rgba(226, 248, 232, 0.78);
+	--dp-panel: rgba(255, 255, 255, 0.84);
+	--dp-chassis: rgba(235, 252, 238, 0.72);
+	--dp-chassis-hi: rgba(255, 255, 255, 0.94);
+	--dp-chassis-edge: rgba(21, 128, 61, 0.24);
+	--dp-row-alt: rgba(220, 247, 225, 0.56);
+	--dp-row-hover: rgba(187, 247, 208, 0.76);
+
+	--dp-bevel-hi: rgba(255, 255, 255, 0.92);
+	--dp-bevel-soft: rgba(255, 255, 255, 0.6);
+	--dp-bevel-lo: rgba(21, 128, 61, 0.22);
+	--dp-bevel-deep: rgba(20, 83, 45, 0.34);
+	--dp-shadow: 0 22px 52px rgba(15, 76, 40, 0.22);
+
+	--dp-title-a: rgba(22, 163, 74, 0.9);
+	--dp-title-b: rgba(101, 163, 13, 0.88);
+	--dp-title-ink: #ffffff;
+	--dp-title-shadow: 0 1px 2px rgba(5, 46, 22, 0.55);
+
+	--dp-lcd-bg: rgba(248, 255, 249, 0.92);
+	--dp-lcd-border: rgba(21, 128, 61, 0.32);
+
+	--dp-ink: #0c2b1a;
+	--dp-muted: #2f5e42;
+	--dp-accent: #15803d;
+	--dp-accent-hi: #4ade80;
+	--dp-accent-ink: #ffffff;
+	--dp-accent-2: #0f766e;
+	--dp-accent-soft: rgba(34, 197, 94, 0.16);
+
+	--dp-danger: #be123c;
+	--dp-danger-hi: #fb7185;
+	--dp-danger-soft: rgba(244, 63, 94, 0.14);
+	--dp-warn: #a16207;
+	--dp-warn-hi: #facc15;
+	--dp-ok: #0f766e;
+	--dp-ok-hi: #2dd4bf;
+	--dp-ok-soft: rgba(20, 184, 166, 0.16);
+
+	--dp-sel-bg: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+	--dp-sel-ink: #ffffff;
+	--dp-sel-border: #166534;
+
+	--dp-wheel: rgba(235, 252, 238, 0.84);
+	--dp-wheel-ring: rgba(255, 255, 255, 0.92);
+	--dp-wheel-center: rgba(21, 128, 61, 0.92);
+	--dp-wheel-center-ink: #ffffff;
+
+	--dp-scanline: rgba(21, 128, 61, 0.055);
+	--dp-online: #16a34a;
 }
 
 [data-theme="hot-magenta"] {
-	--dp-bg: #170713;
-	--dp-checker: rgba(255, 62, 165, 0.11);
-	--dp-checker-2: rgba(56, 189, 248, 0.075);
-	--dp-chassis: #2c1528;
-	--dp-chassis-edge: #7c3b6d;
-	--dp-chassis-hi: #3b1e36;
-	--dp-panel: #210f1e;
-	--dp-row-alt: #1b0c19;
-	--dp-row-hover: #3c1c36;
-	--dp-bevel-hi: #b56ca4;
-	--dp-bevel-soft: #632f58;
-	--dp-bevel-lo: #1b0b18;
-	--dp-bevel-deep: #0b0309;
-	--dp-title-a: #d91c7d;
-	--dp-title-b: #38bdf8;
-	--dp-title-ink: #0e0209;
-	--dp-lcd-bg: #120611;
-	--dp-lcd-border: #ec4899;
-	--dp-ink: #fff2f9;
-	--dp-muted: #dfa9c9;
-	--dp-accent: #ff4fb0;
-	--dp-accent-ink: #1a0310;
-	--dp-accent-2: #67e8f9;
-	--dp-accent-soft: rgba(255, 79, 176, 0.24);
-	--dp-danger: #ff4d6d;
+	/* Airy pearl-pink & sky-cyan futuristic glass */
+	--dp-bg: #ffd9ec;
+	--dp-sky-1: #fff2f9;
+	--dp-sky-2: #ffb3db;
+	--dp-sky-3: #b0e8ff;
+	--dp-sky-4: #d8c7ff;
+	--dp-orb-1: rgba(255, 255, 255, 0.72);
+	--dp-orb-2: rgba(244, 114, 182, 0.34);
+	--dp-orb-3: rgba(56, 189, 248, 0.3);
+
+	--dp-glass: rgba(255, 246, 251, 0.72);
+	--dp-glass-strong: rgba(255, 251, 253, 0.87);
+	--dp-glass-sunken: rgba(252, 232, 244, 0.78);
+	--dp-panel: rgba(255, 255, 255, 0.84);
+	--dp-chassis: rgba(255, 239, 248, 0.72);
+	--dp-chassis-hi: rgba(255, 255, 255, 0.94);
+	--dp-chassis-edge: rgba(157, 23, 77, 0.24);
+	--dp-row-alt: rgba(252, 226, 242, 0.56);
+	--dp-row-hover: rgba(251, 207, 232, 0.76);
+
+	--dp-bevel-hi: rgba(255, 255, 255, 0.92);
+	--dp-bevel-soft: rgba(255, 255, 255, 0.62);
+	--dp-bevel-lo: rgba(157, 23, 77, 0.22);
+	--dp-bevel-deep: rgba(131, 24, 67, 0.34);
+	--dp-shadow: 0 22px 52px rgba(131, 24, 67, 0.22);
+
+	--dp-title-a: rgba(219, 39, 119, 0.88);
+	--dp-title-b: rgba(14, 165, 233, 0.85);
+	--dp-title-ink: #ffffff;
+	--dp-title-shadow: 0 1px 2px rgba(80, 7, 36, 0.52);
+
+	--dp-lcd-bg: rgba(255, 249, 253, 0.92);
+	--dp-lcd-border: rgba(190, 24, 93, 0.32);
+
+	--dp-ink: #2c0f24;
+	--dp-muted: #6c385a;
+	--dp-accent: #be185d;
+	--dp-accent-hi: #f472b6;
+	--dp-accent-ink: #ffffff;
+	--dp-accent-2: #0369a1;
+	--dp-accent-soft: rgba(236, 72, 153, 0.16);
+
+	--dp-danger: #be123c;
+	--dp-danger-hi: #fb7185;
+	--dp-danger-soft: rgba(244, 63, 94, 0.16);
+	--dp-warn: #b45309;
+	--dp-warn-hi: #fbbf24;
+	--dp-ok: #0369a1;
+	--dp-ok-hi: #38bdf8;
+	--dp-ok-soft: rgba(14, 165, 233, 0.16);
+
+	--dp-sel-bg: linear-gradient(180deg, #ec4899 0%, #be185d 100%);
+	--dp-sel-ink: #ffffff;
+	--dp-sel-border: #9d174d;
+
+	--dp-wheel: rgba(255, 241, 249, 0.86);
+	--dp-wheel-ring: rgba(255, 255, 255, 0.94);
+	--dp-wheel-center: rgba(219, 39, 119, 0.92);
+	--dp-wheel-center-ink: #ffffff;
+
+	--dp-scanline: rgba(190, 24, 93, 0.055);
+	--dp-online: #059669;
+}
+
+[data-theme="emo-dark"] {
+	/* Windows Vista Midnight Aero (optional sleek dark glass) */
+	--dp-bg: #0a1929;
+	--dp-sky-1: #071320;
+	--dp-sky-2: #123456;
+	--dp-sky-3: #1a2448;
+	--dp-sky-4: #0d3b46;
+	--dp-orb-1: rgba(56, 189, 248, 0.24);
+	--dp-orb-2: rgba(168, 85, 247, 0.22);
+	--dp-orb-3: rgba(45, 212, 191, 0.2);
+
+	--dp-glass: rgba(16, 30, 48, 0.72);
+	--dp-glass-strong: rgba(22, 40, 64, 0.84);
+	--dp-glass-sunken: rgba(9, 19, 32, 0.78);
+	--dp-panel: rgba(14, 27, 44, 0.8);
+	--dp-chassis: rgba(19, 35, 56, 0.72);
+	--dp-chassis-hi: rgba(42, 68, 102, 0.65);
+	--dp-chassis-edge: rgba(148, 197, 255, 0.26);
+	--dp-row-alt: rgba(18, 34, 54, 0.65);
+	--dp-row-hover: rgba(34, 65, 99, 0.76);
+
+	--dp-bevel-hi: rgba(186, 230, 253, 0.48);
+	--dp-bevel-soft: rgba(255, 255, 255, 0.14);
+	--dp-bevel-lo: rgba(3, 10, 20, 0.55);
+	--dp-bevel-deep: rgba(2, 6, 14, 0.75);
+	--dp-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+
+	--dp-title-a: rgba(14, 116, 144, 0.88);
+	--dp-title-b: rgba(109, 40, 217, 0.82);
+	--dp-title-ink: #f8fafc;
+	--dp-title-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+
+	--dp-lcd-bg: rgba(9, 18, 31, 0.88);
+	--dp-lcd-border: rgba(125, 211, 252, 0.34);
+
+	--dp-ink: #eef7ff;
+	--dp-muted: #9ec0dc;
+	--dp-accent: #38bdf8;
+	--dp-accent-hi: #7dd3fc;
+	--dp-accent-ink: #041524;
+	--dp-accent-2: #5eead4;
+	--dp-accent-soft: rgba(56, 189, 248, 0.2);
+
+	--dp-danger: #ff6b8a;
+	--dp-danger-hi: #ff94aa;
 	--dp-danger-soft: rgba(255, 77, 109, 0.22);
 	--dp-warn: #ffd166;
-	--dp-ok: #5eead4;
-	--dp-ok-soft: rgba(94, 234, 212, 0.16);
-	--dp-wheel: #341830;
-	--dp-wheel-ring: #db2777;
-	--dp-wheel-center: #160814;
-	--dp-scanline: rgba(255, 79, 176, 0.065);
-	--dp-online: #5eead4;
-	--dp-sel-bg: #ff4fb0;
-	--dp-sel-ink: #19030f;
+	--dp-warn-hi: #ffe08a;
+	--dp-ok: #34d399;
+	--dp-ok-hi: #6ee7b7;
+	--dp-ok-soft: rgba(52, 211, 153, 0.18);
+
+	--dp-sel-bg: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+	--dp-sel-ink: #ffffff;
+	--dp-sel-border: #38bdf8;
+
+	--dp-wheel: rgba(24, 46, 74, 0.84);
+	--dp-wheel-ring: rgba(148, 210, 255, 0.45);
+	--dp-wheel-center: rgba(56, 189, 248, 0.9);
+	--dp-wheel-center-ink: #031524;
+
+	--dp-scanline: rgba(186, 230, 253, 0.05);
+	--dp-online: #3dff96;
 }
 
 @theme inline {
@@ -129,230 +285,293 @@ body {
 	background: var(--dp-bg);
 	color: var(--dp-ink);
 	font-family:
-		Tahoma, Verdana, var(--font-geist-sans), Arial, Helvetica, sans-serif;
+		"Segoe UI", Tahoma, Verdana, var(--font-geist-sans), Arial, Helvetica,
+		sans-serif;
 }
 
-/* MySpace-meets-scene-checkerboard desktop wallpaper */
+/* Luminous Frutiger Aero aurora sky + floating glass bokeh orbs */
 .duepod-surface {
 	background-color: var(--dp-bg);
 	background-image:
-		linear-gradient(
-			45deg,
-			var(--dp-checker) 25%,
-			transparent 25%,
-			transparent 75%,
-			var(--dp-checker) 75%
+		radial-gradient(
+			ellipse 46% 38% at 14% 16%,
+			var(--dp-orb-1) 0%,
+			transparent 72%
+		),
+		radial-gradient(
+			ellipse 42% 36% at 86% 22%,
+			var(--dp-orb-2) 0%,
+			transparent 70%
+		),
+		radial-gradient(
+			ellipse 48% 42% at 68% 88%,
+			var(--dp-orb-3) 0%,
+			transparent 72%
 		),
 		linear-gradient(
-			45deg,
-			var(--dp-checker-2) 25%,
-			transparent 25%,
-			transparent 75%,
-			var(--dp-checker-2) 75%
+			135deg,
+			var(--dp-sky-1) 0%,
+			var(--dp-sky-2) 38%,
+			var(--dp-sky-3) 72%,
+			var(--dp-sky-4) 100%
 		);
-	background-size: 28px 28px;
-	background-position:
-		0 0,
-		14px 14px;
+	background-attachment: fixed;
 	color: var(--dp-ink);
 }
 
-/* Classic WinRAR 3D Outset Window Shell */
+/* Windows Vista / 7 / iOS Liquid Glass outer application window */
 .win-window {
-	background-color: var(--dp-chassis);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	background: var(--dp-glass);
+	backdrop-filter: blur(20px) saturate(165%);
+	-webkit-backdrop-filter: blur(20px) saturate(165%);
+	border: 1px solid var(--dp-bevel-hi);
+	border-radius: 10px;
+	overflow: hidden;
 	box-shadow:
-		inset 1px 1px 0 var(--dp-bevel-soft),
-		inset -1px -1px 0 var(--dp-bevel-lo),
-		0 16px 36px rgba(0, 0, 0, 0.65);
+		var(--dp-shadow),
+		0 0 0 1px var(--dp-bevel-lo),
+		inset 0 1px 0 var(--dp-bevel-hi),
+		inset 0 -1px 0 var(--dp-bevel-soft);
 }
 
-/* Raised panel / box */
+/* Frosted Aero card/panel */
 .win-raised {
-	background-color: var(--dp-chassis);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	background: var(--dp-glass-strong);
+	backdrop-filter: blur(12px) saturate(145%);
+	-webkit-backdrop-filter: blur(12px) saturate(145%);
+	border: 1px solid var(--dp-bevel-hi);
+	border-radius: 8px;
+	box-shadow:
+		0 2px 8px rgba(7, 50, 84, 0.08),
+		0 0 0 1px var(--dp-chassis-edge),
+		inset 0 1px 0 var(--dp-bevel-hi);
 }
 
-/* Sunken inset well */
+/* Crisp sunken Explorer / Glass well */
 .win-sunken {
-	background-color: var(--dp-panel);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
-	box-shadow: inset 1px 1px 0 var(--dp-bevel-lo);
+	background: var(--dp-glass-sunken);
+	border: 1px solid var(--dp-bevel-deep);
+	border-radius: 6px;
+	box-shadow:
+		inset 0 1px 3px rgba(6, 42, 71, 0.14),
+		0 1px 0 var(--dp-bevel-hi);
 }
 
-/* Subtle sunken status bar pane */
+/* Glassy status bar pill/pane */
 .win-status-pane {
-	background-color: var(--dp-panel);
-	border-style: solid;
-	border-width: 1px;
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
+	background: var(--dp-panel);
+	border: 1px solid var(--dp-chassis-edge);
+	border-radius: 4px;
+	box-shadow: inset 0 1px 0 var(--dp-bevel-hi);
 }
 
-/* WinRAR Title Bar Gradient */
+/* Glossy Vista / Windows 7 Aero Title Bar with top-half specular sheen */
 .win-titlebar {
-	background: linear-gradient(
-		90deg,
-		var(--dp-title-a) 0%,
-		var(--dp-title-b) 100%
-	);
+	position: relative;
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.48) 0%,
+			rgba(255, 255, 255, 0.16) 49%,
+			rgba(255, 255, 255, 0) 50%,
+			rgba(255, 255, 255, 0.12) 100%
+		),
+		linear-gradient(90deg, var(--dp-title-a) 0%, var(--dp-title-b) 100%);
 	color: var(--dp-title-ink);
+	text-shadow: var(--dp-title-shadow);
 	border-bottom: 1px solid var(--dp-bevel-deep);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
-/* WinRAR Caption Buttons (_, □, ×) */
+/* Glassy Vista Caption Buttons (_, □, ×) */
 .win-caption-btn {
-	background-color: var(--dp-chassis);
-	color: var(--dp-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	background: linear-gradient(
+		180deg,
+		rgba(255, 255, 255, 0.68) 0%,
+		rgba(255, 255, 255, 0.28) 50%,
+		rgba(255, 255, 255, 0.16) 51%,
+		rgba(255, 255, 255, 0.36) 100%
+	);
+	color: #0f2538;
+	border: 1px solid rgba(255, 255, 255, 0.72);
+	border-radius: 4px;
+	text-shadow: none;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 	line-height: 1;
 }
 
-.win-caption-btn:active {
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
+.win-caption-btn:hover {
+	background: linear-gradient(
+		180deg,
+		rgba(255, 255, 255, 0.92) 0%,
+		rgba(255, 255, 255, 0.55) 100%
+	);
 }
 
-/* Tactile beveled button base */
+.win-caption-close {
+	background: linear-gradient(180deg, #ff99a8 0%, #e11d48 52%, #be123c 100%);
+	color: #ffffff;
+	border-color: rgba(255, 255, 255, 0.72);
+}
+
+/* Tactile Frutiger Aero glossy gel button */
 .win-btn {
-	background-color: var(--dp-chassis-hi);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.72) 0%,
+			rgba(255, 255, 255, 0.28) 50%,
+			rgba(255, 255, 255, 0.08) 51%,
+			rgba(255, 255, 255, 0.22) 100%
+		),
+		var(--dp-chassis-hi);
 	color: var(--dp-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	border: 1px solid var(--dp-chassis-edge);
+	border-radius: 5px;
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.8),
+		0 1px 2px rgba(6, 42, 71, 0.1);
+	transition:
+		filter 120ms ease,
+		box-shadow 120ms ease,
+		border-color 120ms ease;
 }
 
 .win-btn:hover:not(:disabled) {
-	background-color: var(--dp-row-hover);
-	border-top-color: var(--dp-accent-2);
-	border-left-color: var(--dp-accent-2);
+	border-color: var(--dp-accent);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.92),
+		0 0 0 2px var(--dp-accent-soft);
 }
 
 .win-btn:active:not(:disabled),
 .win-btn[aria-pressed="true"],
 .win-btn[aria-current="page"] {
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
-	background-color: var(--dp-accent-soft);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.42) 0%,
+			rgba(255, 255, 255, 0.12) 100%
+		),
+		var(--dp-accent-soft);
+	border-color: var(--dp-accent);
 	color: var(--dp-accent);
+	box-shadow: inset 0 1px 3px rgba(6, 42, 71, 0.16);
 }
 
+/* Primary glossy gel button */
 .win-btn-accent {
-	background-color: var(--dp-accent);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.48) 0%,
+			rgba(255, 255, 255, 0.18) 48%,
+			rgba(0, 0, 0, 0.08) 52%,
+			rgba(0, 0, 0, 0.02) 100%
+		),
+		var(--dp-accent);
 	color: var(--dp-accent-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: rgba(255, 255, 255, 0.55);
-	border-left-color: rgba(255, 255, 255, 0.55);
-	border-right-color: rgba(0, 0, 0, 0.65);
-	border-bottom-color: rgba(0, 0, 0, 0.65);
+	border: 1px solid var(--dp-accent);
+	border-radius: 5px;
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.68),
+		0 2px 6px rgba(2, 100, 160, 0.24);
+	transition:
+		filter 120ms ease,
+		box-shadow 120ms ease;
 }
 
 .win-btn-accent:hover:not(:disabled) {
-	filter: brightness(1.08);
+	filter: brightness(1.06);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.78),
+		0 3px 10px rgba(2, 100, 160, 0.34);
 }
 
 .win-btn-accent:active:not(:disabled) {
-	border-top-color: rgba(0, 0, 0, 0.65);
-	border-left-color: rgba(0, 0, 0, 0.65);
-	border-right-color: rgba(255, 255, 255, 0.45);
-	border-bottom-color: rgba(255, 255, 255, 0.45);
+	filter: brightness(0.95);
+	box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .win-btn-danger {
-	background-color: var(--dp-danger-soft);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.62) 0%,
+			rgba(255, 255, 255, 0.18) 50%,
+			rgba(255, 255, 255, 0.04) 51%,
+			rgba(255, 255, 255, 0.14) 100%
+		),
+		var(--dp-danger-soft);
 	color: var(--dp-danger);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-danger);
-	border-left-color: var(--dp-danger);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	border: 1px solid var(--dp-danger);
+	border-radius: 5px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .win-btn-danger:hover:not(:disabled) {
-	background-color: var(--dp-danger);
-	color: #0d0205;
+	background: var(--dp-danger);
+	color: #ffffff;
 }
 
 .win-btn-ok {
-	background-color: var(--dp-ok-soft);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.62) 0%,
+			rgba(255, 255, 255, 0.18) 50%,
+			rgba(255, 255, 255, 0.04) 51%,
+			rgba(255, 255, 255, 0.14) 100%
+		),
+		var(--dp-ok-soft);
 	color: var(--dp-ok);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-ok);
-	border-left-color: var(--dp-ok);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	border: 1px solid var(--dp-ok);
+	border-radius: 5px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .win-btn-ok:hover:not(:disabled) {
-	background-color: var(--dp-ok);
-	color: #04120c;
+	background: var(--dp-ok);
+	color: #ffffff;
 }
 
-/* WinRAR column header button */
+/* Windows Explorer / WinRAR glossy column header */
 .win-col-hdr {
-	background-color: var(--dp-chassis-hi);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.72) 0%,
+			rgba(255, 255, 255, 0.28) 50%,
+			rgba(255, 255, 255, 0.06) 51%,
+			rgba(255, 255, 255, 0.18) 100%
+		),
+		var(--dp-chassis-hi);
 	color: var(--dp-ink);
-	border-style: solid;
-	border-width: 1px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
+	border-right: 1px solid var(--dp-chassis-edge);
+	border-bottom: 1px solid var(--dp-bevel-deep);
 }
 
-/* MySpace section banner header */
+/* MySpace header strip with Aero soft shimmer */
 .myspace-banner {
 	background: linear-gradient(
 		90deg,
 		var(--dp-accent-soft) 0%,
 		transparent 100%
 	);
-	border-bottom: 1px dashed var(--dp-accent);
+	border-bottom: 1px solid var(--dp-chassis-edge);
+	border-radius: 4px 4px 0 0;
 }
 
-/* Recessed LCD display */
+/* Recessed Glass Explorer / LCD display */
 .duepod-lcd {
 	position: relative;
 	background: var(--dp-lcd-bg);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
-	box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.78);
+	border: 1px solid var(--dp-lcd-border);
+	border-radius: 8px;
+	box-shadow:
+		inset 0 2px 8px rgba(6, 48, 82, 0.12),
+		inset 0 1px 0 rgba(255, 255, 255, 0.85),
+		0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 [data-scanlines="true"] .duepod-lcd::after {
@@ -361,210 +580,186 @@ body {
 	inset: 0;
 	pointer-events: none;
 	z-index: 10;
+	border-radius: 8px;
 	background: repeating-linear-gradient(
 		to bottom,
 		transparent 0px,
-		transparent 2px,
-		var(--dp-scanline) 2px,
+		transparent 3px,
+		var(--dp-scanline) 3px,
 		var(--dp-scanline) 4px
 	);
 }
 
-/* Tactile mobile click-wheel */
+/* Translucent pearlescent mobile click-wheel (iPod × iPhone Glass) */
 .duepod-wheel {
-	background: radial-gradient(
-		circle at 32% 28%,
-		var(--dp-chassis-hi) 0%,
-		var(--dp-wheel) 58%,
-		var(--dp-panel) 100%
-	);
+	background:
+		radial-gradient(
+			circle at 30% 24%,
+			rgba(255, 255, 255, 0.92) 0%,
+			rgba(255, 255, 255, 0.25) 45%,
+			transparent 70%
+		),
+		var(--dp-wheel);
+	backdrop-filter: blur(16px) saturate(160%);
+	-webkit-backdrop-filter: blur(16px) saturate(160%);
 	border-color: var(--dp-wheel-ring);
 	box-shadow:
-		0 8px 18px rgba(0, 0, 0, 0.55),
-		inset 0 2px 2px rgba(255, 255, 255, 0.12),
-		inset 0 -4px 8px rgba(0, 0, 0, 0.45);
+		0 10px 26px rgba(7, 56, 94, 0.22),
+		0 0 0 1px var(--dp-chassis-edge),
+		inset 0 2px 4px rgba(255, 255, 255, 0.92),
+		inset 0 -4px 10px rgba(7, 56, 94, 0.14);
 }
 
 .duepod-wheel-center {
-	background: radial-gradient(
-		circle at 35% 30%,
-		var(--dp-bevel-hi) 0%,
-		var(--dp-wheel-center) 72%
-	);
-	border-color: var(--dp-wheel-ring);
+	background:
+		radial-gradient(
+			circle at 34% 26%,
+			rgba(255, 255, 255, 0.58) 0%,
+			rgba(255, 255, 255, 0.08) 55%,
+			transparent 78%
+		),
+		var(--dp-wheel-center);
+	color: var(--dp-wheel-center-ink);
+	border-color: rgba(255, 255, 255, 0.85);
 	box-shadow:
-		inset 0 1px 2px rgba(255, 255, 255, 0.18),
-		0 3px 8px rgba(0, 0, 0, 0.6);
+		inset 0 2px 4px rgba(255, 255, 255, 0.6),
+		0 4px 12px rgba(2, 90, 145, 0.34);
 }
 
-/* Segmented WinRAR-style Stress Progress Meter */
+/* Windows 7 glossy glass tube Progress Meter */
 .duepod-battery {
 	appearance: none;
 	-webkit-appearance: none;
-	height: 0.75rem;
+	height: 0.8rem;
 	width: 100%;
 	overflow: hidden;
-	border-radius: 0px;
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
-	background-color: var(--dp-lcd-bg);
+	border-radius: 999px;
+	border: 1px solid var(--dp-chassis-edge);
+	background: linear-gradient(
+		180deg,
+		rgba(0, 0, 0, 0.08) 0%,
+		rgba(255, 255, 255, 0.55) 100%
+	);
+	box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 .duepod-battery::-webkit-progress-bar {
-	background-color: var(--dp-lcd-bg);
+	background: transparent;
 }
 
 .duepod-battery::-webkit-progress-value {
-	background-image: repeating-linear-gradient(
-		90deg,
-		var(--dp-ok) 0px,
-		var(--dp-ok) 8px,
-		transparent 8px,
-		transparent 10px
-	);
-	transition: width 180ms ease;
+	border-radius: 999px;
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.55) 0%,
+			rgba(255, 255, 255, 0.12) 48%,
+			rgba(0, 0, 0, 0.08) 52%,
+			transparent 100%
+		),
+		linear-gradient(90deg, var(--dp-ok) 0%, var(--dp-ok-hi) 100%);
+	transition: width 220ms ease;
 }
 
 .duepod-battery::-moz-progress-bar {
-	background-image: repeating-linear-gradient(
-		90deg,
-		var(--dp-ok) 0px,
-		var(--dp-ok) 8px,
-		transparent 8px,
-		transparent 10px
-	);
+	border-radius: 999px;
+	background: linear-gradient(90deg, var(--dp-ok) 0%, var(--dp-ok-hi) 100%);
 }
 
 .duepod-battery[data-mood="Sweating"]::-webkit-progress-value {
-	background-image: repeating-linear-gradient(
-		90deg,
-		var(--dp-warn) 0px,
-		var(--dp-warn) 8px,
-		transparent 8px,
-		transparent 10px
-	);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.55) 0%,
+			rgba(255, 255, 255, 0.12) 48%,
+			rgba(0, 0, 0, 0.08) 52%,
+			transparent 100%
+		),
+		linear-gradient(90deg, #d97706 0%, var(--dp-warn-hi) 100%);
 }
 
 .duepod-battery[data-mood="Sweating"]::-moz-progress-bar {
-	background-image: repeating-linear-gradient(
-		90deg,
-		var(--dp-warn) 0px,
-		var(--dp-warn) 8px,
-		transparent 8px,
-		transparent 10px
-	);
+	background: linear-gradient(90deg, #d97706 0%, var(--dp-warn-hi) 100%);
 }
 
 .duepod-battery[data-mood="Full Panic!!"]::-webkit-progress-value {
-	background-image: repeating-linear-gradient(
-		90deg,
-		var(--dp-danger) 0px,
-		var(--dp-danger) 8px,
-		transparent 8px,
-		transparent 10px
-	);
+	background:
+		linear-gradient(
+			180deg,
+			rgba(255, 255, 255, 0.55) 0%,
+			rgba(255, 255, 255, 0.12) 48%,
+			rgba(0, 0, 0, 0.08) 52%,
+			transparent 100%
+		),
+		linear-gradient(90deg, var(--dp-danger) 0%, var(--dp-danger-hi) 100%);
 }
 
 .duepod-battery[data-mood="Full Panic!!"]::-moz-progress-bar {
-	background-image: repeating-linear-gradient(
+	background: linear-gradient(
 		90deg,
-		var(--dp-danger) 0px,
-		var(--dp-danger) 8px,
-		transparent 8px,
-		transparent 10px
+		var(--dp-danger) 0%,
+		var(--dp-danger-hi) 100%
 	);
 }
 
-.duepod-swatch[data-swatch="emo-dark"] {
-	background: linear-gradient(135deg, #ff2e88 0%, #c084fc 100%);
+/* Skin swatches */
+.duepod-swatch[data-swatch="aero-glass"] {
+	background: linear-gradient(135deg, #0ea5e9 0%, #2dd4bf 100%);
 }
 
 .duepod-swatch[data-swatch="neon-lime"] {
-	background: linear-gradient(135deg, #a3e635 0%, #34d399 100%);
+	background: linear-gradient(135deg, #22c55e 0%, #a3e635 100%);
 }
 
 .duepod-swatch[data-swatch="hot-magenta"] {
-	background: linear-gradient(135deg, #ff3ea5 0%, #38bdf8 100%);
+	background: linear-gradient(135deg, #ec4899 0%, #38bdf8 100%);
 }
 
-/* Sunken WinRAR text input */
+.duepod-swatch[data-swatch="emo-dark"] {
+	background: linear-gradient(135deg, #0f2942 0%, #6d28d9 100%);
+}
+
+/* Frosted Aero text input */
 .duepod-input {
-	background-color: var(--dp-lcd-bg);
+	background: var(--dp-panel);
 	color: var(--dp-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-deep);
-	border-left-color: var(--dp-bevel-deep);
-	border-right-color: var(--dp-bevel-hi);
-	border-bottom-color: var(--dp-bevel-hi);
-	border-radius: 0px;
+	border: 1px solid var(--dp-chassis-edge);
+	border-radius: 5px;
+	box-shadow:
+		inset 0 1px 2px rgba(6, 42, 71, 0.1),
+		0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .duepod-input:focus-visible {
-	outline: 2px dotted var(--dp-accent);
-	outline-offset: -3px;
-}
-
-/* Keep legacy class aliases wired cleanly to the new beveled style */
-.duepod-btn-primary {
-	background-color: var(--dp-accent);
-	color: var(--dp-accent-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: rgba(255, 255, 255, 0.55);
-	border-left-color: rgba(255, 255, 255, 0.55);
-	border-right-color: rgba(0, 0, 0, 0.65);
-	border-bottom-color: rgba(0, 0, 0, 0.65);
-	border-radius: 0px;
-}
-
-.duepod-btn-primary:hover:not(:disabled) {
-	filter: brightness(1.08);
-}
-
-.duepod-btn-ghost {
-	background-color: var(--dp-chassis-hi);
-	color: var(--dp-ink);
-	border-style: solid;
-	border-width: 2px;
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: var(--dp-bevel-deep);
-	border-bottom-color: var(--dp-bevel-deep);
-	border-radius: 0px;
-}
-
-.duepod-btn-ghost:hover:not(:disabled) {
-	background-color: var(--dp-row-hover);
-	border-top-color: var(--dp-accent-2);
-	border-left-color: var(--dp-accent-2);
+	outline: none;
+	border-color: var(--dp-accent);
+	box-shadow:
+		0 0 0 2px var(--dp-accent-soft),
+		inset 0 1px 2px rgba(6, 42, 71, 0.08);
 }
 
 .duepod-focus:focus-visible {
-	outline: 2px dotted var(--dp-accent);
-	outline-offset: 1px;
+	outline: 2px solid var(--dp-accent);
+	outline-offset: 2px;
 }
 
-/* MySpace Online Now dot + Winamp Equalizer Bars */
-@keyframes duepod-blink {
+/* Online indicator dot + glossy Aero EQ bars */
+@keyframes duepod-pulse {
 	0%,
-	49% {
-		opacity: 1;
-	}
-	50%,
 	100% {
-		opacity: 0.25;
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.55;
+		transform: scale(0.88);
 	}
 }
 
 .duepod-online-dot {
 	background-color: var(--dp-online);
 	box-shadow: 0 0 6px var(--dp-online);
-	animation: duepod-blink 1.4s steps(1, end) infinite;
+	animation: duepod-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes duepod-eq-bounce {
@@ -587,14 +782,15 @@ body {
 	display: inline-block;
 	width: 3px;
 	height: 14px;
+	border-radius: 2px;
 	transform-origin: bottom;
 	background: linear-gradient(
 		to top,
-		var(--dp-ok) 0%,
-		var(--dp-warn) 58%,
-		var(--dp-accent) 100%
+		var(--dp-accent) 0%,
+		var(--dp-ok-hi) 60%,
+		var(--dp-accent-hi) 100%
 	);
-	transform: scaleY(0.2);
+	transform: scaleY(0.22);
 }
 
 .duepod-eq-bar[data-playing="true"] {
@@ -611,84 +807,99 @@ body {
 	}
 }
 
-/* WinRAR range slider */
+/* Glass pill range slider */
 .duepod-range {
 	appearance: none;
 	-webkit-appearance: none;
-	background: var(--dp-lcd-bg);
+	background: var(--dp-glass-sunken);
 	height: 6px;
-	border: 1px solid var(--dp-bevel-deep);
-	box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.7);
+	border-radius: 999px;
+	border: 1px solid var(--dp-chassis-edge);
+	box-shadow: inset 0 1px 2px rgba(6, 42, 71, 0.14);
 }
 
 .duepod-range::-webkit-slider-thumb {
 	appearance: none;
 	-webkit-appearance: none;
-	width: 10px;
-	height: 14px;
-	background: var(--dp-accent);
-	border-style: solid;
-	border-width: 1px;
-	border-top-color: rgba(255, 255, 255, 0.7);
-	border-left-color: rgba(255, 255, 255, 0.7);
-	border-right-color: #000;
-	border-bottom-color: #000;
+	width: 12px;
+	height: 12px;
+	border-radius: 999px;
+	background: radial-gradient(
+		circle at 35% 30%,
+		#ffffff 0%,
+		var(--dp-accent-hi) 45%,
+		var(--dp-accent) 100%
+	);
+	border: 1px solid #ffffff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 	cursor: pointer;
 }
 
 .duepod-range::-moz-range-thumb {
-	width: 10px;
-	height: 14px;
-	border-radius: 0px;
-	background: var(--dp-accent);
-	border-style: solid;
-	border-width: 1px;
-	border-top-color: rgba(255, 255, 255, 0.7);
-	border-left-color: rgba(255, 255, 255, 0.7);
-	border-right-color: #000;
-	border-bottom-color: #000;
+	width: 12px;
+	height: 12px;
+	border-radius: 999px;
+	background: radial-gradient(
+		circle at 35% 30%,
+		#ffffff 0%,
+		var(--dp-accent-hi) 45%,
+		var(--dp-accent) 100%
+	);
+	border: 1px solid #ffffff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 	cursor: pointer;
 }
 
+/* Selected Archive Row (glossy Vista selection bar) */
 .duepod-archive-row-selected {
-	background-color: var(--dp-sel-bg);
+	background: var(--dp-sel-bg);
 	color: var(--dp-sel-ink);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
-/* Keep action buttons crisp & high-contrast when sitting on a bright selected row */
+/* Keep action buttons crisp & high-contrast on bright selected rows */
 .duepod-archive-row-selected .win-btn-ok:not(:disabled) {
-	background-color: var(--dp-lcd-bg);
-	color: var(--dp-ok);
-	border-top-color: var(--dp-ok);
-	border-left-color: var(--dp-ok);
-	border-right-color: #000;
-	border-bottom-color: #000;
+	background: rgba(255, 255, 255, 0.92);
+	color: #065f46;
+	border-color: rgba(255, 255, 255, 0.95);
 }
 
 .duepod-archive-row-selected .win-btn-ok:hover:not(:disabled) {
-	background-color: var(--dp-ok);
-	color: #04120c;
+	background: #10b981;
+	color: #ffffff;
 }
 
 .duepod-archive-row-selected .win-btn-danger:not(:disabled) {
-	background-color: var(--dp-lcd-bg);
-	color: var(--dp-danger);
-	border-top-color: var(--dp-danger);
-	border-left-color: var(--dp-danger);
-	border-right-color: #000;
-	border-bottom-color: #000;
+	background: rgba(255, 255, 255, 0.92);
+	color: #9f1239;
+	border-color: rgba(255, 255, 255, 0.95);
 }
 
 .duepod-archive-row-selected .win-btn-danger:hover:not(:disabled) {
-	background-color: var(--dp-danger);
-	color: #0d0205;
+	background: #e11d48;
+	color: #ffffff;
 }
 
 .duepod-archive-row-selected .win-btn:not(:disabled) {
-	background-color: var(--dp-lcd-bg);
-	color: var(--dp-ink);
-	border-top-color: var(--dp-bevel-hi);
-	border-left-color: var(--dp-bevel-hi);
-	border-right-color: #000;
-	border-bottom-color: #000;
+	background: rgba(255, 255, 255, 0.92);
+	color: #0f2538;
+	border-color: rgba(255, 255, 255, 0.95);
+}
+
+.duepod-archive-row-selected .win-btn:disabled {
+	background: rgba(255, 255, 255, 0.45);
+	color: #0f2538;
+	border-color: rgba(255, 255, 255, 0.55);
+}
+
+.duepod-archive-row-selected .win-btn:hover:not(:disabled) {
+	background: #ffffff;
+	color: #0284c7;
+}
+
+/* Drag-and-drop highlight zone */
+.win-raised.duepod-dropzone-active {
+	border-color: var(--dp-accent);
+	background: var(--dp-accent-soft);
+	box-shadow: 0 0 0 3px var(--dp-accent-soft);
 }

@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 export const THEME_PRESET_IDS = [
-	"emo-dark",
+	"aero-glass",
 	"neon-lime",
 	"hot-magenta",
+	"emo-dark",
 ] as const;
 
 export const themePresetSchema = z.enum(THEME_PRESET_IDS);
@@ -17,8 +18,8 @@ export type ThemePreset = z.infer<typeof themePresetSchema>;
 export type ThemeConfig = z.infer<typeof updateThemeSchema>;
 
 export const DEFAULT_THEME_CONFIG: ThemeConfig = {
-	preset: "emo-dark",
-	scanlines: true,
+	preset: "aero-glass",
+	scanlines: false,
 };
 
 export interface ThemePresetMeta {
@@ -28,9 +29,10 @@ export interface ThemePresetMeta {
 }
 
 export const THEME_PRESETS: readonly ThemePresetMeta[] = [
-	{ id: "emo-dark", label: "Emo Dark", shortLabel: "EMO" },
-	{ id: "neon-lime", label: "Neon Lime", shortLabel: "LIME" },
-	{ id: "hot-magenta", label: "Hot Magenta", shortLabel: "PINK" },
+	{ id: "aero-glass", label: "Aero Glass", shortLabel: "AERO" },
+	{ id: "neon-lime", label: "Neon Lime", shortLabel: "MINT" },
+	{ id: "hot-magenta", label: "Hot Magenta", shortLabel: "ROSE" },
+	{ id: "emo-dark", label: "Emo Dark", shortLabel: "NIGHT" },
 ];
 
 export function resolveThemeConfig(raw: unknown): ThemeConfig {

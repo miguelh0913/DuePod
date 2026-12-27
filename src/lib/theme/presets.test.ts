@@ -47,13 +47,11 @@ describe("theme presets", () => {
 		expect(resolveThemeConfig([])).toEqual(DEFAULT_THEME_CONFIG);
 		expect(resolveThemeConfig({ preset: "neon-lime" })).toEqual({
 			preset: "neon-lime",
+			scanlines: false,
+		});
+		expect(resolveThemeConfig({ preset: "invalid", scanlines: true })).toEqual({
+			preset: "aero-glass",
 			scanlines: true,
 		});
-		expect(resolveThemeConfig({ preset: "invalid", scanlines: false })).toEqual(
-			{
-				preset: "emo-dark",
-				scanlines: false,
-			},
-		);
 	});
 });

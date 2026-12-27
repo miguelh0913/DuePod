@@ -91,14 +91,14 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 					<ArchiveBooksIcon className="h-3.5 w-3.5" />
 					<span>DuePod v1.1 — [Sign In Required]</span>
 				</div>
-				<div aria-hidden="true" className="flex items-center gap-0.5">
+				<div aria-hidden="true" className="flex items-center gap-1">
 					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
 						_
 					</span>
 					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
 						□
 					</span>
-					<span className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold">
+					<span className="win-caption-btn win-caption-close flex h-4 w-5 items-center justify-center font-mono text-[9px] font-bold">
 						×
 					</span>
 				</div>
@@ -107,7 +107,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 			{/* Decorative menu bar */}
 			<div
 				aria-hidden="true"
-				className="flex gap-3 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--dp-muted)]"
+				className="flex gap-3 border-b border-[var(--dp-chassis-edge)] bg-[var(--dp-glass-strong)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--dp-muted)]"
 			>
 				<span>File</span>
 				<span>Auth</span>
@@ -249,7 +249,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 			</div>
 
 			{/* WinRAR bottom status bar */}
-			<div className="flex items-center justify-between gap-1.5 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-chassis)] px-2 py-1 font-mono text-[10px] text-[var(--dp-muted)]">
+			<div className="flex items-center justify-between gap-1.5 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-glass-strong)] px-2.5 py-1 font-mono text-[10px] text-[var(--dp-muted)]">
 				<span className="win-status-pane flex-1 px-1.5 py-0.5">
 					Ready to unpack semester.
 				</span>

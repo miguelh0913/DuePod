@@ -17,6 +17,8 @@ export interface UploadTrackInput {
 	artist?: string;
 }
 
+export type UploadStage = "idle" | "presigning" | "uploading" | "verifying";
+
 async function readErrorMessage(
 	response: Response,
 	fallback: string,
@@ -36,7 +38,6 @@ function isAcceptedMp3File(file: File): boolean {
 	if (file.type === "audio/mpeg" || file.type === "audio/mp3") {
 		return true;
 	}
-	// Some browsers omit MIME type for drag/dropped .mp3 files; check extension too.
 	return file.name.toLowerCase().endsWith(".mp3");
 }
 
@@ -44,8 +45,12 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 
 	const [tracks, setTracks] = useState<TrackDTO[]>([]);
+	const [trackDurations, setTrackDurations] = useState<Record<string, number>>(
+		{},
+	);
 	const [loadingTracks, setLoadingTracks] = useState(true);
 	const [uploadingTrack, setUploadingTrack] = useState(false);
+	const [uploadStage, setUploadStage] = useState<UploadStage>("idle");
 	const [busyTrackId, setBusyTrackId] = useState<string | null>(null);
 	const [trackError, setTrackError] = useState<string | null>(null);
 	const [trackNotice, setTrackNotice] = useState<string | null>(null);
@@ -53,7 +58,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 	const [currentTrackId, setCurrentTrackId] = useState<string | null>(null);
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
-	const [duration, setDuration] = useState(0);
+	const [duration, setDurationState] = useState(0);
 	const [volume, setVolumeState] = useState(0.75);
 	const [loop, setLoop] = useState(false);
 	const [shuffle, setShuffle] = useState(false);
@@ -63,6 +68,21 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		if (!currentTrackId) return null;
 		return tracks.find((t) => t.id === currentTrackId) ?? null;
 	}, [currentTrackId, tracks]);
+
+	const setDuration = useCallback(
+		(seconds: number) => {
+			const safe = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+			setDurationState(safe);
+			if (currentTrackId && safe > 0) {
+				setTrackDurations((prev) =>
+					prev[currentTrackId] === safe
+						? prev
+						: { ...prev, [currentTrackId]: safe },
+				);
+			}
+		},
+		[currentTrackId],
+	);
 
 	const loadTracks = useCallback(async () => {
 		try {
@@ -184,6 +204,23 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		[currentTrackId, playTrack, shuffle, tracks],
 	);
 
+	const moveTrackOrder = useCallback((trackId: string, direction: -1 | 1) => {
+		setTracks((prev) => {
+			const index = prev.findIndex((t) => t.id === trackId);
+			const target = index + direction;
+			if (index === -1 || target < 0 || target >= prev.length) {
+				return prev;
+			}
+			const copy = [...prev];
+			const item = copy[index];
+			const swap = copy[target];
+			if (!item || !swap) return prev;
+			copy[index] = swap;
+			copy[target] = item;
+			return copy;
+		});
+	}, []);
+
 	const seekTo = useCallback((seconds: number) => {
 		const el = audioRef.current;
 		if (!el || !Number.isFinite(seconds)) return;
@@ -234,6 +271,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 			}
 
 			setUploadingTrack(true);
+			setUploadStage("presigning");
 			try {
 				const presignRes = await fetch("/api/tracks/presign", {
 					method: "POST",
@@ -265,6 +303,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 					requiredHeaders?: Record<string, string>;
 				};
 
+				setUploadStage("uploading");
 				const uploadRes = await fetch(presignData.uploadUrl, {
 					method: "PUT",
 					headers: presignData.requiredHeaders ?? {
@@ -282,7 +321,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 					);
 				}
 
-				// Always call /complete so R2/Neon uploads are validated & finalized.
+				setUploadStage("verifying");
 				const completeRes = await fetch(
 					`/api/tracks/${presignData.trackId}/complete`,
 					{ method: "POST" },
@@ -304,9 +343,10 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 					track?: TrackDTO;
 				};
 				if (completeData.track) {
-					setTracks((prev) => [completeData.track as TrackDTO, ...prev]);
-					setCurrentTrackId((prev) => prev ?? completeData.track?.id ?? null);
-					setTrackNotice(`Added "${completeData.track.title}" to Jukebox.`);
+					const created = completeData.track;
+					setTracks((prev) => [created, ...prev]);
+					setCurrentTrackId((prev) => prev ?? created.id);
+					setTrackNotice(`Added "${created.title}" to Jukebox.`);
 				} else {
 					await loadTracks();
 					setTrackNotice("Uploaded MP3 to Jukebox.");
@@ -319,9 +359,53 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 				return false;
 			} finally {
 				setUploadingTrack(false);
+				setUploadStage("idle");
 			}
 		},
 		[loadTracks, onUnauthenticated, tracks.length],
+	);
+
+	const updateTrackMetadata = useCallback(
+		async (
+			trackId: string,
+			updates: { title: string; artist: string | null },
+		): Promise<boolean> => {
+			setTrackError(null);
+			setTrackNotice(null);
+			setBusyTrackId(trackId);
+			try {
+				const response = await fetch(`/api/tracks/${trackId}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(updates),
+				});
+				if (response.status === 401) {
+					onUnauthenticated?.();
+					return false;
+				}
+				const data = (await response.json()) as {
+					track?: TrackDTO;
+					error?: string;
+				};
+				if (!response.ok || !data.track) {
+					throw new Error(data.error ?? "Failed to update track.");
+				}
+				const updated = data.track;
+				setTracks((prev) =>
+					prev.map((item) => (item.id === updated.id ? updated : item)),
+				);
+				setTrackNotice(`Updated "${updated.title}".`);
+				return true;
+			} catch (err) {
+				setTrackError(
+					err instanceof Error ? err.message : "Failed to update track.",
+				);
+				return false;
+			} finally {
+				setBusyTrackId(null);
+			}
+		},
+		[onUnauthenticated],
 	);
 
 	const deleteTrack = useCallback(
@@ -348,7 +432,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 						audioRef.current.removeAttribute("src");
 						audioRef.current.load();
 					}
-					setDuration(0);
+					setDurationState(0);
 				}
 				setTracks((prev) => {
 					const next = prev.filter((t) => t.id !== trackId);
@@ -380,8 +464,10 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 	return {
 		audioRef,
 		tracks,
+		trackDurations,
 		loadingTracks,
 		uploadingTrack,
+		uploadStage,
 		busyTrackId,
 		trackError,
 		trackNotice,
@@ -405,10 +491,12 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		togglePlayPause,
 		stopPlayback,
 		stepTrack,
+		moveTrackOrder,
 		seekTo,
 		setVolume,
 		handleTrackEnded,
 		uploadTrack,
+		updateTrackMetadata,
 		deleteTrack,
 		clearTrackMessages,
 	};

@@ -192,6 +192,36 @@ export async function failTrack(
 	return updated ? mapRowToInternal(updated) : null;
 }
 
+export async function updateTrackMetadataForUser(
+	userId: string,
+	trackId: string,
+	updates: { title?: string; artist?: string | null },
+	db?: Database,
+): Promise<InternalTrack | null> {
+	const client = db ?? getDb();
+	const setValues: Partial<{ title: string; artist: string | null }> = {};
+	if (updates.title !== undefined) {
+		setValues.title = updates.title;
+	}
+	if (updates.artist !== undefined) {
+		setValues.artist = updates.artist;
+	}
+
+	const [updated] = await client
+		.update(tracks)
+		.set(setValues)
+		.where(
+			and(
+				eq(tracks.id, trackId),
+				eq(tracks.userId, userId),
+				eq(tracks.status, "ready"),
+			),
+		)
+		.returning(TRACK_COLUMNS);
+
+	return updated ? mapRowToInternal(updated) : null;
+}
+
 export async function deleteTrackForUser(
 	userId: string,
 	trackId: string,

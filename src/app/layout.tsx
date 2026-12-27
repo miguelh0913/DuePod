@@ -22,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html
 			lang="en"
-			data-theme="emo-dark"
+			data-theme="aero-glass"
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="min-h-full flex flex-col bg-[var(--dp-bg)] text-[var(--dp-ink)]">

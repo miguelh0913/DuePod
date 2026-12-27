@@ -326,7 +326,7 @@ export function DeadlineTracker({
 						</span>
 						<span
 							aria-hidden="true"
-							className="win-caption-btn flex h-4 w-4 items-center justify-center font-mono text-[9px] font-bold"
+							className="win-caption-btn win-caption-close flex h-4 w-5 items-center justify-center font-mono text-[9px] font-bold"
 						>
 							×
 						</span>
@@ -334,7 +334,7 @@ export function DeadlineTracker({
 				</div>
 
 				{/* Desktop WinRAR Menu Bar */}
-				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2 py-0.5 font-mono text-[11px] md:flex">
+				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-chassis-edge)] bg-[var(--dp-glass-strong)] px-2.5 py-0.5 font-mono text-[11px] md:flex">
 					<div className="flex items-center gap-1">
 						<button
 							type="button"
@@ -378,7 +378,7 @@ export function DeadlineTracker({
 				</div>
 
 				{/* Desktop WinRAR Chunky Toolbar */}
-				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-bevel-deep)] bg-[var(--dp-chassis)] px-2 py-1.5 md:flex">
+				<div className="hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--dp-chassis-edge)] bg-[var(--dp-glass)] px-2.5 py-1.5 md:flex">
 					<div className="flex items-center gap-1">
 						{(Object.keys(VIEW_META) as DuePodView[]).map((viewKey) => {
 							const active = data.activeView === viewKey;
@@ -593,7 +593,7 @@ export function DeadlineTracker({
 											type="button"
 											aria-current={active ? "page" : undefined}
 											onClick={() => data.setActiveView(viewKey)}
-											className={`duepod-focus flex w-full items-center justify-between gap-2 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
+											className={`duepod-focus flex w-full items-center justify-between gap-2 rounded-[5px] px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition ${
 												active
 													? "duepod-archive-row-selected"
 													: "border border-transparent text-[var(--dp-ink)] hover:bg-[var(--dp-row-hover)]"
@@ -607,10 +607,10 @@ export function DeadlineTracker({
 											</span>
 											{viewKey !== "syllabus" ? (
 												<span
-													className={`px-1 py-0.5 text-[9px] tabular-nums ${
+													className={`rounded-full px-1.5 py-0.5 text-[9px] tabular-nums ${
 														active
-															? "bg-black/25 text-[var(--dp-sel-ink)]"
-															: "bg-[var(--dp-lcd-bg)] text-[var(--dp-muted)]"
+															? "bg-white/25 text-[var(--dp-sel-ink)]"
+															: "bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
 													}`}
 												>
 													{count}
@@ -633,7 +633,7 @@ export function DeadlineTracker({
 							<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-muted)]">
 								Skin Preset
 							</p>
-							<div className="grid grid-cols-3 gap-1">
+							<div className="grid grid-cols-4 gap-1">
 								{THEME_PRESETS.map((preset) => {
 									const isActive = themeConfig.preset === preset.id;
 									return (
@@ -654,7 +654,7 @@ export function DeadlineTracker({
 											<span
 												aria-hidden="true"
 												data-swatch={preset.id}
-												className="duepod-swatch h-2.5 w-full border border-black/60"
+												className="duepod-swatch h-2.5 w-full rounded-[3px] border border-white/70"
 											/>
 											<span>{preset.shortLabel}</span>
 										</button>
@@ -751,16 +751,16 @@ export function DeadlineTracker({
 													scanlines: themeConfig.scanlines,
 												})
 											}
-											className={`duepod-focus h-5 w-5 border p-0.5 ${
+											className={`duepod-focus h-5 w-5 rounded-[4px] border p-0.5 ${
 												themeConfig.preset === preset.id
-													? "border-[var(--dp-ink)]"
-													: "border-[var(--dp-chassis-edge)] opacity-70"
+													? "border-[var(--dp-accent)] ring-1 ring-[var(--dp-accent)]"
+													: "border-[var(--dp-chassis-edge)] opacity-80"
 											}`}
 										>
 											<span
 												aria-hidden="true"
 												data-swatch={preset.id}
-												className="duepod-swatch block h-full w-full"
+												className="duepod-swatch block h-full w-full rounded-[2px]"
 											/>
 										</button>
 									))}
@@ -968,7 +968,7 @@ export function DeadlineTracker({
 				</div>
 
 				{/* Desktop WinRAR Bottom Status Bar */}
-				<footer className="hidden shrink-0 items-center gap-1 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-chassis)] px-2 py-1 font-mono text-[10px] text-[var(--dp-muted)] md:flex">
+				<footer className="hidden shrink-0 items-center gap-1.5 border-t border-[var(--dp-bevel-hi)] bg-[var(--dp-glass-strong)] px-2.5 py-1 font-mono text-[10px] text-[var(--dp-muted)] md:flex">
 					<span className="win-status-pane px-2 py-0.5 tabular-nums text-[var(--dp-ink)]">
 						{data.totalUpcomingCount} upcoming
 					</span>

@@ -33,6 +33,10 @@ test.describe("Handheld MP3-player mobile shell", () => {
 	}) => {
 		await page.goto("/");
 		await expect(page.getByText("Vinyl Mixing Lab")).toBeVisible();
+		await page.screenshot({
+			path: "test-results/aero-mobile-shame.png",
+			fullPage: false,
+		});
 
 		const assertNoOverflow = async (viewLabel: string) => {
 			const dims = await page.evaluate(() => ({

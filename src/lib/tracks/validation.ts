@@ -98,6 +98,32 @@ export const trackIdParamSchema = z.object({
 	trackId: z.uuid("trackId must be a valid UUID."),
 });
 
+export const updateTrackSchema = z
+	.strictObject({
+		title: z
+			.string()
+			.trim()
+			.min(1, "Title is required.")
+			.max(
+				TRACK_TITLE_MAX_LENGTH,
+				`Title must be ${TRACK_TITLE_MAX_LENGTH} characters or fewer.`,
+			)
+			.optional(),
+		artist: z
+			.string()
+			.trim()
+			.max(
+				TRACK_ARTIST_MAX_LENGTH,
+				`Artist must be ${TRACK_ARTIST_MAX_LENGTH} characters or fewer.`,
+			)
+			.nullable()
+			.optional(),
+	})
+	.refine((value) => value.title !== undefined || value.artist !== undefined, {
+		message: "Provide at least one field to update.",
+	});
+
+export type UpdateTrackInput = z.infer<typeof updateTrackSchema>;
 export type TrackStatus = z.infer<typeof trackStatusSchema>;
 export type PresignTrackUploadInput = z.infer<typeof presignTrackUploadSchema>;
 

@@ -89,8 +89,8 @@ export async function seedE2eUserWithSession(
 	const username = `${normalizedPrefix.slice(0, 14).replace(/-+$/g, "")}_${uniqueSuffix}`;
 	const courseCode = options.courseCode ?? "GENERAL";
 	const defaultTheme = JSON.stringify({
-		preset: "emo-dark",
-		scanlines: true,
+		preset: "aero-glass",
+		scanlines: false,
 	});
 
 	const sql = getE2eSql();
