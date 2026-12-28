@@ -715,7 +715,10 @@ body {
 
 @media (min-width: 768px) {
 	.duepod-safe-shell {
-		padding: 1.25rem;
+		padding-top: max(1.25rem, env(safe-area-inset-top));
+		padding-right: max(1.25rem, env(safe-area-inset-right));
+		padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+		padding-left: max(1.25rem, env(safe-area-inset-left));
 	}
 }
 

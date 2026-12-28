@@ -3,12 +3,20 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	copyTrackToVerifiedObject,
 	createPresignedSyllabusUpload,
 	generateSyllabusObjectKey,
+	generateTrackObjectKey,
+	generateVerifiedTrackObjectKey,
+	inspectTrackObject,
 	readSyllabusBytesBounded,
+	readTrackRangeBytes,
 	resolveLocalSyllabusPath,
 	SyllabusTooLargeError,
+	TrackObjectNotFoundError,
+	TrackTooLargeError,
 	writeLocalSyllabusBytes,
+	writeLocalTrackBytes,
 } from "./r2";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -124,5 +132,77 @@ describe("r2 storage adapter", () => {
 			"https://br-example.storage.us-east-1.aws.neon.tech",
 		);
 		expect(parsed.pathname).toBe(`/duepod-syllabi/${key}`);
+	});
+
+	it("rejects non-HTTPS R2_ENDPOINT in production", async () => {
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("R2_ENDPOINT", "http://insecure.example.com");
+		vi.stubEnv("R2_ACCESS_KEY_ID", "test-key-id");
+		vi.stubEnv("R2_SECRET_ACCESS_KEY", "test-secret");
+		vi.stubEnv("R2_BUCKET_NAME", "duepod-syllabi");
+
+		const key = generateSyllabusObjectKey(USER_ID);
+		await expect(
+			createPresignedSyllabusUpload({
+				jobId: JOB_ID,
+				key,
+				sizeBytes: 1024,
+			}),
+		).rejects.toThrow(/HTTPS/);
+	});
+
+	it("handles local track inspection, range reads, copy, zero-byte, and ENOENT errors", async () => {
+		vi.stubEnv("NODE_ENV", "test");
+		const stagingKey = generateTrackObjectKey(USER_ID);
+		const verifiedKey = generateVerifiedTrackObjectKey(USER_ID);
+		expect(verifiedKey).toMatch(
+			new RegExp(`^tracks/${USER_ID}/verified/[0-9a-f-]{36}\\.mp3$`, "i"),
+		);
+
+		const bytes = new Uint8Array([0xff, 0xfb, 0x90, 0x64, 1, 2, 3, 4]);
+		await writeLocalTrackBytes(stagingKey, bytes, tempDir);
+
+		const inspected = await inspectTrackObject(stagingKey, 1024, tempDir);
+		expect(inspected.sizeBytes).toBe(bytes.byteLength);
+		expect(Array.from(inspected.headerBytes)).toEqual(Array.from(bytes));
+
+		await expect(inspectTrackObject(stagingKey, 4, tempDir)).rejects.toThrow(
+			TrackTooLargeError,
+		);
+
+		const slice = await readTrackRangeBytes(stagingKey, 2, 4, tempDir);
+		expect(Array.from(slice)).toEqual([0x90, 0x64, 1, 2]);
+		expect(
+			(await readTrackRangeBytes(stagingKey, Number.NaN, 4, tempDir))
+				.byteLength,
+		).toBe(0);
+		expect(
+			(await readTrackRangeBytes(stagingKey, 1.5, 4, tempDir)).byteLength,
+		).toBe(0);
+		expect(
+			(await readTrackRangeBytes(stagingKey, 0, -1, tempDir)).byteLength,
+		).toBe(0);
+
+		await copyTrackToVerifiedObject(stagingKey, verifiedKey, tempDir);
+		const copied = await inspectTrackObject(verifiedKey, 1024, tempDir);
+		expect(Array.from(copied.headerBytes)).toEqual(Array.from(bytes));
+
+		const zeroKey = generateTrackObjectKey(USER_ID);
+		await writeLocalTrackBytes(zeroKey, new Uint8Array(0), tempDir);
+		await expect(inspectTrackObject(zeroKey, 1024, tempDir)).rejects.toThrow(
+			TrackObjectNotFoundError,
+		);
+
+		const missingKey = generateTrackObjectKey(USER_ID);
+		await expect(
+			readTrackRangeBytes(missingKey, 0, 16, tempDir),
+		).rejects.toThrow(TrackObjectNotFoundError);
+		await expect(
+			copyTrackToVerifiedObject(
+				missingKey,
+				generateVerifiedTrackObjectKey(USER_ID),
+				tempDir,
+			),
+		).rejects.toThrow(TrackObjectNotFoundError);
 	});
 });

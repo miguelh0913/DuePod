@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import {
+	copyFile,
 	mkdir,
 	open,
 	readFile,
@@ -34,6 +35,20 @@ const SYLLABUS_KEY_REGEX =
 
 const TRACK_KEY_REGEX =
 	/^tracks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:verified\/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3$/i;
+
+export class TrackRangeReadError extends Error {
+	constructor() {
+		super("Storage returned an unexpected range size while inspecting MP3.");
+		this.name = "TrackRangeReadError";
+	}
+}
+
+export class TrackPreconditionFailedError extends Error {
+	constructor() {
+		super("Uploaded audio track changed during verification. Please retry.");
+		this.name = "TrackPreconditionFailedError";
+	}
+}
 
 export class TrackObjectNotFoundError extends Error {
 	constructor() {
@@ -250,6 +265,8 @@ export async function writeLocalSyllabusBytes(
 async function readStreamBounded(
 	stream: AsyncIterable<Uint8Array>,
 	maxBytes: number,
+	onTooLarge: (limit: number) => Error = (limit) =>
+		new SyllabusTooLargeError(limit),
 ): Promise<Uint8Array> {
 	const chunks: Uint8Array[] = [];
 	let total = 0;
@@ -257,7 +274,7 @@ async function readStreamBounded(
 	for await (const chunk of stream) {
 		total += chunk.byteLength;
 		if (total > maxBytes) {
-			throw new SyllabusTooLargeError(maxBytes);
+			throw onTooLarge(maxBytes);
 		}
 		chunks.push(chunk);
 	}
@@ -381,11 +398,8 @@ export function generateTrackObjectKey(userId: string): string {
 	return key;
 }
 
-export function generateVerifiedTrackObjectKey(
-	userId: string,
-	trackId: string,
-): string {
-	const key = `tracks/${userId}/verified/${trackId}.mp3`;
+export function generateVerifiedTrackObjectKey(userId: string): string {
+	const key = `tracks/${userId}/verified/${randomUUID()}.mp3`;
 	assertValidTrackObjectKey(key);
 	return key;
 }
@@ -453,14 +467,21 @@ export async function writeLocalTrackBytes(
 	}
 	const targetPath = resolveLocalTrackPath(key, baseDir);
 	await mkdir(path.dirname(targetPath), { recursive: true });
-	await writeFile(targetPath, bytes);
+	const tmpPath = `${targetPath}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(tmpPath, bytes);
+		await rename(tmpPath, targetPath);
+	} catch (error) {
+		await unlink(tmpPath).catch(() => undefined);
+		throw error;
+	}
 }
 
 export async function inspectTrackObject(
 	key: string,
 	maxBytes: number = MAX_TRACK_SIZE_BYTES,
 	baseDir?: string,
-): Promise<{ sizeBytes: number; headerBytes: Uint8Array }> {
+): Promise<{ sizeBytes: number; headerBytes: Uint8Array; etag?: string }> {
 	assertValidTrackObjectKey(key);
 	const headerMax = 4096;
 
@@ -475,18 +496,20 @@ export async function inspectTrackObject(
 				}),
 			);
 			const sizeBytes = head.ContentLength ?? 0;
-			if (sizeBytes <= 0) {
+			if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
 				throw new TrackObjectNotFoundError();
 			}
 			if (sizeBytes > maxBytes) {
 				throw new TrackTooLargeError(maxBytes);
 			}
+			const etag = head.ETag;
 			const rangeEnd = Math.min(sizeBytes - 1, headerMax - 1);
 			const response = await client.send(
 				new GetObjectCommand({
 					Bucket: config.bucketName,
 					Key: key,
 					Range: `bytes=0-${rangeEnd}`,
+					...(etag ? { IfMatch: etag } : {}),
 				}),
 			);
 			if (!response.Body) {
@@ -495,12 +518,18 @@ export async function inspectTrackObject(
 			const headerBytes = await readStreamBounded(
 				response.Body as AsyncIterable<Uint8Array>,
 				headerMax,
+				() => new TrackRangeReadError(),
 			);
-			return { sizeBytes, headerBytes };
+			if (headerBytes.byteLength !== rangeEnd + 1) {
+				throw new TrackRangeReadError();
+			}
+			return { sizeBytes, headerBytes, etag };
 		} catch (error) {
 			if (
 				error instanceof TrackObjectNotFoundError ||
-				error instanceof TrackTooLargeError
+				error instanceof TrackTooLargeError ||
+				error instanceof TrackPreconditionFailedError ||
+				error instanceof TrackRangeReadError
 			) {
 				throw error;
 			}
@@ -508,6 +537,9 @@ export async function inspectTrackObject(
 				error && typeof error === "object" && "name" in error
 					? String((error as { name?: unknown }).name)
 					: "";
+			if (errName === "PreconditionFailed" || errName === "InvalidRange") {
+				throw new TrackPreconditionFailedError();
+			}
 			if (errName === "NoSuchKey" || errName === "NotFound") {
 				throw new TrackObjectNotFoundError();
 			}
@@ -518,6 +550,9 @@ export async function inspectTrackObject(
 	const targetPath = resolveLocalTrackPath(key, baseDir);
 	try {
 		const info = await stat(/*turbopackIgnore: true*/ targetPath);
+		if (info.size <= 0) {
+			throw new TrackObjectNotFoundError();
+		}
 		if (info.size > maxBytes) {
 			throw new TrackTooLargeError(maxBytes);
 		}
@@ -529,6 +564,7 @@ export async function inspectTrackObject(
 			return {
 				sizeBytes: info.size,
 				headerBytes: new Uint8Array(buffer.subarray(0, bytesRead)),
+				etag: `${info.size}:${info.mtimeMs}:${info.ino}`,
 			};
 		} finally {
 			await handle.close();
@@ -593,48 +629,93 @@ export async function readTrackRangeBytes(
 	start: number,
 	length: number,
 	baseDir?: string,
+	ifMatchEtag?: string,
 ): Promise<Uint8Array> {
 	assertValidTrackObjectKey(key);
-	if (start < 0 || length <= 0) {
+	if (
+		!Number.isSafeInteger(start) ||
+		!Number.isSafeInteger(length) ||
+		start < 0 ||
+		length <= 0
+	) {
 		return new Uint8Array(0);
 	}
 	const cappedLength = Math.min(length, 4096);
+	if (!Number.isSafeInteger(start + cappedLength - 1)) {
+		return new Uint8Array(0);
+	}
 
 	if (process.env.NODE_ENV === "production" || isR2Configured()) {
 		const config = getR2Config();
 		const client = createR2Client(config);
 		const rangeEnd = start + cappedLength - 1;
-		const response = await client.send(
-			new GetObjectCommand({
-				Bucket: config.bucketName,
-				Key: key,
-				Range: `bytes=${start}-${rangeEnd}`,
-			}),
-		);
-		if (!response.Body) {
-			return new Uint8Array(0);
+		try {
+			const response = await client.send(
+				new GetObjectCommand({
+					Bucket: config.bucketName,
+					Key: key,
+					Range: `bytes=${start}-${rangeEnd}`,
+					...(ifMatchEtag ? { IfMatch: ifMatchEtag } : {}),
+				}),
+			);
+			if (!response.Body) {
+				return new Uint8Array(0);
+			}
+			return await readStreamBounded(
+				response.Body as AsyncIterable<Uint8Array>,
+				cappedLength,
+				() => new TrackRangeReadError(),
+			);
+		} catch (error) {
+			if (error instanceof TrackRangeReadError) {
+				throw error;
+			}
+			const errName =
+				error && typeof error === "object" && "name" in error
+					? String((error as { name?: unknown }).name)
+					: "";
+			if (errName === "PreconditionFailed" || errName === "InvalidRange") {
+				throw new TrackPreconditionFailedError();
+			}
+			if (errName === "NoSuchKey" || errName === "NotFound") {
+				throw new TrackObjectNotFoundError();
+			}
+			throw error;
 		}
-		return readStreamBounded(
-			response.Body as AsyncIterable<Uint8Array>,
-			cappedLength,
-		);
 	}
 
 	const targetPath = resolveLocalTrackPath(key, baseDir);
-	const handle = await open(/*turbopackIgnore: true*/ targetPath, "r");
 	try {
-		const buffer = Buffer.alloc(cappedLength);
-		const { bytesRead } = await handle.read(buffer, 0, cappedLength, start);
-		return new Uint8Array(buffer.subarray(0, bytesRead));
-	} finally {
-		await handle.close();
+		const handle = await open(/*turbopackIgnore: true*/ targetPath, "r");
+		try {
+			const buffer = Buffer.alloc(cappedLength);
+			const { bytesRead } = await handle.read(buffer, 0, cappedLength, start);
+			return new Uint8Array(buffer.subarray(0, bytesRead));
+		} finally {
+			await handle.close();
+		}
+	} catch (error) {
+		if (
+			error &&
+			typeof error === "object" &&
+			"code" in error &&
+			(error as { code?: unknown }).code === "ENOENT"
+		) {
+			throw new TrackObjectNotFoundError();
+		}
+		throw error;
 	}
 }
 
-export async function promoteVerifiedTrackObject(
+/**
+ * Copies a verified staging track object to its immutable verified key.
+ * Caller is responsible for committing the DB transition BEFORE deleting sourceKey.
+ */
+export async function copyTrackToVerifiedObject(
 	sourceKey: string,
 	destKey: string,
 	baseDir?: string,
+	copySourceIfMatchEtag?: string,
 ): Promise<void> {
 	assertValidTrackObjectKey(sourceKey);
 	assertValidTrackObjectKey(destKey);
@@ -645,23 +726,67 @@ export async function promoteVerifiedTrackObject(
 	if (process.env.NODE_ENV === "production" || isR2Configured()) {
 		const config = getR2Config();
 		const client = createR2Client(config);
-		await client.send(
-			new CopyObjectCommand({
-				Bucket: config.bucketName,
-				CopySource: `${config.bucketName}/${sourceKey}`,
-				Key: destKey,
-				ContentType: "audio/mpeg",
-				MetadataDirective: "REPLACE",
-			}),
-		);
-		await deleteTrackObjectBestEffort(sourceKey, baseDir);
-		return;
+		try {
+			await client.send(
+				new CopyObjectCommand({
+					Bucket: config.bucketName,
+					CopySource: `${config.bucketName}/${sourceKey}`,
+					...(copySourceIfMatchEtag
+						? { CopySourceIfMatch: copySourceIfMatchEtag }
+						: {}),
+					Key: destKey,
+					ContentType: "audio/mpeg",
+					MetadataDirective: "REPLACE",
+				}),
+			);
+			return;
+		} catch (error) {
+			const errName =
+				error && typeof error === "object" && "name" in error
+					? String((error as { name?: unknown }).name)
+					: "";
+			if (errName === "PreconditionFailed" || errName === "InvalidRange") {
+				throw new TrackPreconditionFailedError();
+			}
+			if (errName === "NoSuchKey" || errName === "NotFound") {
+				throw new TrackObjectNotFoundError();
+			}
+			throw error;
+		}
 	}
 
 	const sourcePath = resolveLocalTrackPath(sourceKey, baseDir);
 	const destPath = resolveLocalTrackPath(destKey, baseDir);
 	await mkdir(path.dirname(destPath), { recursive: true });
-	await rename(/*turbopackIgnore: true*/ sourcePath, destPath);
+	const tmpPath = `${destPath}.${randomUUID()}.tmp`;
+	try {
+		const before = await stat(/*turbopackIgnore: true*/ sourcePath);
+		const beforeEtag = `${before.size}:${before.mtimeMs}:${before.ino}`;
+		if (copySourceIfMatchEtag && beforeEtag !== copySourceIfMatchEtag) {
+			throw new TrackPreconditionFailedError();
+		}
+		await copyFile(/*turbopackIgnore: true*/ sourcePath, tmpPath);
+		const after = await stat(/*turbopackIgnore: true*/ sourcePath);
+		const afterEtag = `${after.size}:${after.mtimeMs}:${after.ino}`;
+		if (afterEtag !== beforeEtag) {
+			throw new TrackPreconditionFailedError();
+		}
+		await rename(tmpPath, destPath);
+	} catch (error) {
+		await unlink(tmpPath).catch(() => undefined);
+		if (error instanceof TrackPreconditionFailedError) {
+			throw error;
+		}
+		if (
+			error &&
+			typeof error === "object" &&
+			"code" in error &&
+			(error as { code?: unknown }).code === "ENOENT"
+		) {
+			throw new TrackObjectNotFoundError();
+		}
+		throw error;
+	}
 }
 
 export async function deleteSyllabusObjectBestEffort(

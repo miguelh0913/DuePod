@@ -7,11 +7,6 @@ export class InvalidMp3Error extends Error {
 	}
 }
 
-/**
- * If bytes start with a valid ID3v2 header, returns the total header+tag byte offset
- * where audio frames begin (10 + synchsafe tag size, +10 if footer flag set).
- * Returns null if no valid ID3v2 header is present.
- */
 export function getId3v2AudioOffset(bytes: Uint8Array): number | null {
 	if (bytes.byteLength < 10) {
 		return null;
@@ -42,9 +37,6 @@ export function getId3v2AudioOffset(bytes: Uint8Array): number | null {
 	return 10 + tagSize + (hasFooter ? 10 : 0);
 }
 
-/**
- * Scans up to 4 KB for a valid MPEG Audio Layer III frame sync header.
- */
 export function hasMpegLayer3FrameSync(
 	bytes: Uint8Array,
 	startOffset = 0,
@@ -52,7 +44,7 @@ export function hasMpegLayer3FrameSync(
 	if (bytes.byteLength - startOffset < 4) {
 		return false;
 	}
-	const scanLimit = Math.min(bytes.byteLength - 3, startOffset + 4096);
+	const scanLimit = Math.min(bytes.byteLength - 2, startOffset + 4096);
 	for (let i = Math.max(0, startOffset); i < scanLimit; i += 1) {
 		const b0 = bytes[i] ?? 0;
 		const b1 = bytes[i + 1] ?? 0;
@@ -60,10 +52,10 @@ export function hasMpegLayer3FrameSync(
 		if (b0 !== 0xff || (b1 & 0xe0) !== 0xe0) {
 			continue;
 		}
-		const versionBits = (b1 >> 3) & 0x03; // 01 = reserved
-		const layerBits = (b1 >> 1) & 0x03; // 01 = Layer III
-		const bitrateIndex = (b2 >> 4) & 0x0f; // 1111 = bad, 0000 = free
-		const sampleRateIndex = (b2 >> 2) & 0x03; // 11 = reserved
+		const versionBits = (b1 >> 3) & 0x03;
+		const layerBits = (b1 >> 1) & 0x03;
+		const bitrateIndex = (b2 >> 4) & 0x0f;
+		const sampleRateIndex = (b2 >> 2) & 0x03;
 		if (
 			versionBits !== 0x01 &&
 			layerBits === 0x01 &&
@@ -77,10 +69,6 @@ export function hasMpegLayer3FrameSync(
 	return false;
 }
 
-/**
- * Validates that an MP3 buffer contains a real MPEG Audio Layer III frame sync,
- * skipping over any valid ID3v2 header/tag (so fake "ID3" + arbitrary data is rejected).
- */
 export function hasMp3Signature(bytes: Uint8Array): boolean {
 	if (bytes.byteLength < 4) {
 		return false;

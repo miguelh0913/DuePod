@@ -275,6 +275,26 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		session.playbackState = isPlaying ? "playing" : "paused";
 	}, [currentTrack, isPlaying]);
 
+	const mediaActionRefs = useRef({
+		playTrack,
+		stepTrack,
+		stopPlayback,
+		seekTo,
+		currentTrackId,
+		tracks,
+	});
+	useEffect(() => {
+		mediaActionRefs.current = {
+			playTrack,
+			stepTrack,
+			stopPlayback,
+			seekTo,
+			currentTrackId,
+			tracks,
+		};
+	}, [currentTrackId, playTrack, seekTo, stepTrack, stopPlayback, tracks]);
+
+	// Wire lock-screen & headphone controls once using refs so OS controls don't churn on play/pause.
 	useEffect(() => {
 		if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
 			return;
@@ -292,7 +312,19 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		};
 
 		safeSetHandler("play", () => {
-			void togglePlayPause();
+			const el = audioRef.current;
+			const {
+				currentTrackId: activeId,
+				tracks: list,
+				playTrack: play,
+			} = mediaActionRefs.current;
+			if (!el?.paused || list.length === 0) {
+				return;
+			}
+			const targetId = activeId ?? list[0]?.id;
+			if (targetId) {
+				void play(targetId);
+			}
 		});
 		safeSetHandler("pause", () => {
 			const el = audioRef.current;
@@ -302,17 +334,17 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 			}
 		});
 		safeSetHandler("stop", () => {
-			stopPlayback();
+			mediaActionRefs.current.stopPlayback();
 		});
 		safeSetHandler("previoustrack", () => {
-			void stepTrack(-1);
+			void mediaActionRefs.current.stepTrack(-1);
 		});
 		safeSetHandler("nexttrack", () => {
-			void stepTrack(1);
+			void mediaActionRefs.current.stepTrack(1);
 		});
 		safeSetHandler("seekto", (details) => {
 			if (typeof details.seekTime === "number") {
-				seekTo(details.seekTime);
+				mediaActionRefs.current.seekTo(details.seekTime);
 			}
 		});
 
@@ -324,7 +356,7 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 			safeSetHandler("nexttrack", null);
 			safeSetHandler("seekto", null);
 		};
-	}, [seekTo, stepTrack, stopPlayback, togglePlayPause]);
+	}, []);
 
 	useEffect(() => {
 		if (

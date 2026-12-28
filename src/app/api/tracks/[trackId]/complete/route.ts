@@ -12,12 +12,14 @@ import {
 } from "@/lib/http/responses";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
+	copyTrackToVerifiedObject,
 	deleteTrackObjectBestEffort,
 	generateVerifiedTrackObjectKey,
 	inspectTrackObject,
-	promoteVerifiedTrackObject,
 	readTrackRangeBytes,
 	TrackObjectNotFoundError,
+	TrackPreconditionFailedError,
+	TrackRangeReadError,
 	TrackTooLargeError,
 } from "@/lib/storage/r2";
 import {
@@ -80,11 +82,14 @@ export async function POST(
 		);
 	}
 
+	let currentTrackKey: string | null = null;
+	let copiedVerifiedKey: string | null = null;
 	try {
 		const track = await getTrackRowForUser(user.id, parsedParams.data.trackId);
 		if (!track) {
 			return jsonNoStore({ error: "Track not found." }, { status: 404 });
 		}
+		currentTrackKey = track.r2ObjectKey;
 
 		if (track.status === "ready") {
 			return jsonNoStore({ track: toTrackDTO(track) }, { status: 200 });
@@ -97,44 +102,66 @@ export async function POST(
 			);
 		}
 
-		const { sizeBytes, headerBytes } = await inspectTrackObject(
+		const { sizeBytes, headerBytes, etag } = await inspectTrackObject(
 			track.r2ObjectKey,
 			MAX_TRACK_SIZE_BYTES,
 		);
+		if (headerBytes.byteLength !== Math.min(sizeBytes, 4096)) {
+			throw new TrackRangeReadError();
+		}
 
 		let isValidMp3 = hasMp3Signature(headerBytes);
 		if (!isValidMp3) {
-			// Legitimate MP3s may carry large ID3v2 tags (e.g. embedded album art) beyond the first 4 KB.
 			const id3Offset = getId3v2AudioOffset(headerBytes);
 			if (
 				id3Offset !== null &&
-				id3Offset >= headerBytes.byteLength &&
+				id3Offset + 4096 > headerBytes.byteLength &&
 				id3Offset < sizeBytes
 			) {
-				const audioSlice = await readTrackRangeBytes(
-					track.r2ObjectKey,
-					id3Offset,
+				const fetchStart = Math.max(id3Offset, headerBytes.byteLength - 3);
+				const fetchLength = Math.min(
 					4096,
+					id3Offset + 4096 - fetchStart,
+					sizeBytes - fetchStart,
 				);
-				isValidMp3 = hasMpegLayer3FrameSync(audioSlice, 0);
+				if (fetchLength >= 4) {
+					const audioSlice = await readTrackRangeBytes(
+						track.r2ObjectKey,
+						fetchStart,
+						fetchLength,
+						undefined,
+						etag,
+					);
+					if (audioSlice.byteLength !== fetchLength) {
+						throw new TrackRangeReadError();
+					}
+					isValidMp3 = hasMpegLayer3FrameSync(audioSlice, 0);
+				}
 			}
 		}
 
 		if (!isValidMp3) {
-			await failTrack(user.id, track.id);
-			await deleteTrackObjectBestEffort(track.r2ObjectKey);
+			const failed = await failTrack(user.id, track.id);
+			if (failed) {
+				await deleteTrackObjectBestEffort(track.r2ObjectKey);
+			}
 			return jsonNoStore(
 				{
 					error:
-						"Uploaded file is not a valid MP3 audio file (missing ID3 and MPEG Layer III frame header).",
+						"Uploaded file is not a valid MP3 audio file (missing valid MPEG Layer III audio frame).",
 				},
 				{ status: 400 },
 			);
 		}
 
-		// Promote verified object to an immutable key so the presigned PUT URL can never overwrite it.
-		const verifiedKey = generateVerifiedTrackObjectKey(user.id, track.id);
-		await promoteVerifiedTrackObject(track.r2ObjectKey, verifiedKey);
+		const verifiedKey = generateVerifiedTrackObjectKey(user.id);
+		await copyTrackToVerifiedObject(
+			track.r2ObjectKey,
+			verifiedKey,
+			undefined,
+			etag,
+		);
+		copiedVerifiedKey = verifiedKey;
 
 		const updated = await markTrackReady(
 			user.id,
@@ -144,22 +171,61 @@ export async function POST(
 			verifiedKey,
 		);
 		if (!updated) {
-			await deleteTrackObjectBestEffort(verifiedKey);
+			const latest = await getTrackRowForUser(user.id, track.id);
+			if (latest?.r2ObjectKey !== verifiedKey) {
+				await deleteTrackObjectBestEffort(verifiedKey);
+			}
+			copiedVerifiedKey = null;
+			if (latest?.status === "ready") {
+				if (latest.r2ObjectKey !== track.r2ObjectKey) {
+					await deleteTrackObjectBestEffort(track.r2ObjectKey);
+				}
+				return jsonNoStore({ track: toTrackDTO(latest) }, { status: 200 });
+			}
 			return jsonNoStore(
 				{ error: "Track could not be finalized." },
 				{ status: 409 },
 			);
 		}
 
+		copiedVerifiedKey = null;
+		if (updated.r2ObjectKey !== track.r2ObjectKey) {
+			await deleteTrackObjectBestEffort(track.r2ObjectKey);
+		}
 		return jsonNoStore({ track: toTrackDTO(updated) }, { status: 200 });
 	} catch (error) {
+		if (copiedVerifiedKey) {
+			try {
+				const latest = await getTrackRowForUser(
+					user.id,
+					parsedParams.data.trackId,
+				);
+				if (latest?.r2ObjectKey !== copiedVerifiedKey) {
+					await deleteTrackObjectBestEffort(copiedVerifiedKey);
+				}
+			} catch {
+				// Leave object rather than risking deletion of a committed row when DB is unreachable.
+			}
+		}
 		if (error instanceof TrackObjectNotFoundError) {
 			return jsonNoStore(
 				{ error: "Uploaded MP3 object was not found." },
 				{ status: 404 },
 			);
 		}
+		if (error instanceof TrackPreconditionFailedError) {
+			return jsonNoStore({ error: error.message }, { status: 409 });
+		}
 		if (error instanceof TrackTooLargeError) {
+			if (currentTrackKey) {
+				const failed = await failTrack(
+					user.id,
+					parsedParams.data.trackId,
+				).catch(() => null);
+				if (failed) {
+					await deleteTrackObjectBestEffort(currentTrackKey);
+				}
+			}
 			return jsonNoStore({ error: error.message }, { status: 400 });
 		}
 		return internalErrorResponse("POST /api/tracks/[trackId]/complete", error, {

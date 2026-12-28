@@ -197,19 +197,21 @@ export async function extractPdfLayout(bytes: Uint8Array): Promise<PdfLayout> {
 			);
 		}
 
-		const result = await extractTextItems(pdf);
+		const totalPages = pdf.numPages;
 		const allLines: PdfLayoutLine[] = [];
 		let accumulatedChars = 0;
 
-		for (let pageIdx = 0; pageIdx < result.items.length; pageIdx += 1) {
+		// Extract page-by-page so we stop allocating immediately once line/char caps are reached.
+		for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
 			if (
 				allLines.length >= MAX_PDF_LINES ||
 				accumulatedChars >= MAX_PDF_TEXT_CHARS
 			) {
 				break;
 			}
-			const pageSpans = result.items[pageIdx] ?? [];
-			const pageLines = reconstructLinesFromPageSpans(pageIdx + 1, pageSpans);
+			const pageResult = await extractTextItems(pdf, { pages: [pageNumber] });
+			const pageSpans = pageResult.items[0] ?? [];
+			const pageLines = reconstructLinesFromPageSpans(pageNumber, pageSpans);
 			for (const line of pageLines) {
 				if (
 					allLines.length >= MAX_PDF_LINES ||
@@ -224,7 +226,7 @@ export async function extractPdfLayout(bytes: Uint8Array): Promise<PdfLayout> {
 
 		const rawText = allLines.map((line) => line.text).join("\n");
 		return {
-			totalPages: result.totalPages,
+			totalPages,
 			lines: allLines,
 			text: sanitizePdfText(rawText),
 		};

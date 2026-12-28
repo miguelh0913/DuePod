@@ -121,13 +121,13 @@ export async function POST(
 		});
 	}
 
-	let didReadBytes = false;
+	let shouldDeleteObject = false;
 	try {
 		const bytes = await readSyllabusBytesBounded(
 			claimed.r2ObjectKey,
 			MAX_SYLLABUS_SIZE_BYTES,
 		);
-		didReadBytes = true;
+		shouldDeleteObject = true;
 		verifyPdfBytes(bytes, MAX_SYLLABUS_SIZE_BYTES);
 
 		const layout = await extractPdfLayout(bytes);
@@ -155,6 +155,9 @@ export async function POST(
 
 		return jsonNoStore({ job: completed }, { status: 200 });
 	} catch (error) {
+		if (error instanceof SyllabusTooLargeError) {
+			shouldDeleteObject = true;
+		}
 		const sanitizedMessage = getSanitizedParseErrorMessage(error);
 		if (sanitizedMessage === GENERIC_PARSE_FAILURE_MESSAGE) {
 			console.error("[POST /api/syllabi/[jobId]/parse] Parse failure:", error);
@@ -174,7 +177,7 @@ export async function POST(
 			);
 		}
 	} finally {
-		if (didReadBytes) {
+		if (shouldDeleteObject) {
 			await deleteSyllabusObjectBestEffort(claimed.r2ObjectKey);
 		}
 	}

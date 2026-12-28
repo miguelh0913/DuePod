@@ -195,7 +195,13 @@ export async function failTrack(
 	const [updated] = await client
 		.update(tracks)
 		.set({ status: "failed" })
-		.where(and(eq(tracks.id, trackId), eq(tracks.userId, userId)))
+		.where(
+			and(
+				eq(tracks.id, trackId),
+				eq(tracks.userId, userId),
+				eq(tracks.status, "pending_upload"),
+			),
+		)
 		.returning(TRACK_COLUMNS);
 
 	return updated ? mapRowToInternal(updated) : null;

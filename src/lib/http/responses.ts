@@ -112,16 +112,21 @@ export function verifySameOrigin(request: Request): NextResponse | null {
 		return jsonNoStore({ error: "Invalid Origin header." }, { status: 403 });
 	}
 
-	const expectedHost = (
-		request.headers.get("x-forwarded-host") ??
-		request.headers.get("host") ??
-		""
-	)
-		.split(",", 1)[0]
-		?.trim()
-		.toLowerCase();
+	// Production deployments must run behind a proxy that overwrites x-forwarded-host/host (e.g. Vercel).
+	const forwardedHost = request.headers
+		.get("x-forwarded-host")
+		?.split(",", 1)[0]
+		?.trim();
+	const rawHost = request.headers.get("host")?.split(",", 1)[0]?.trim();
+	let fallbackHost = "";
+	try {
+		fallbackHost = new URL(request.url).host;
+	} catch {
+		fallbackHost = "";
+	}
+	const expectedHost = (forwardedHost || rawHost || fallbackHost).toLowerCase();
 
-	if (expectedHost && originHost !== expectedHost) {
+	if (!expectedHost || originHost !== expectedHost) {
 		return jsonNoStore(
 			{ error: "Cross-origin request blocked." },
 			{ status: 403 },
@@ -187,6 +192,8 @@ export async function readJsonBounded(
 			ok: false,
 			response: jsonNoStore({ error: "Invalid JSON body." }, { status: 400 }),
 		};
+	} finally {
+		reader.releaseLock();
 	}
 
 	const merged = new Uint8Array(totalBytes);

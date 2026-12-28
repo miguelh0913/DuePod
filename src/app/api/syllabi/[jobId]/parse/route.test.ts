@@ -209,6 +209,28 @@ describe("POST /api/syllabi/[jobId]/parse", () => {
 		expect(mockFailParseJob).toHaveBeenCalledTimes(1);
 	});
 
+	it("deletes oversized syllabus object when readSyllabusBytesBounded throws SyllabusTooLargeError", async () => {
+		const { SyllabusTooLargeError } = await import("@/lib/storage/r2");
+		mockReadSyllabusBytesBounded.mockRejectedValueOnce(
+			new SyllabusTooLargeError(),
+		);
+		mockFailParseJob.mockResolvedValueOnce(
+			makeJobDTO({
+				status: "failed",
+				extractedItems: null,
+				errorMessage: "Uploaded syllabus exceeds the 10485760-byte size limit.",
+			}),
+		);
+		const res = await POST(
+			new NextRequest(`http://localhost:3000/api/syllabi/${JOB_ID}/parse`, {
+				method: "POST",
+			}),
+			makeContext(JOB_ID),
+		);
+		expect(res.status).toBe(200);
+		expect(mockDeleteSyllabusObjectBestEffort).toHaveBeenCalledWith(OBJECT_KEY);
+	});
+
 	it("transitions job to failed on invalid PDF magic bytes", async () => {
 		mockReadSyllabusBytesBounded.mockResolvedValueOnce(
 			new TextEncoder().encode("<html>bad</html>"),
