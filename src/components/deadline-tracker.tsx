@@ -35,6 +35,7 @@ import { SkinLibraryModal } from "./skin-library-modal";
 import { SyllabusUploader } from "./syllabus-uploader";
 import { useAudioPlayer } from "./use-audio-player";
 import { useDuePodData } from "./use-duepod-data";
+import { usePomodoro } from "./use-pomodoro";
 import { WallOfShameView } from "./wall-of-shame-view";
 
 interface DeadlineTrackerProps {
@@ -129,6 +130,7 @@ export function DeadlineTracker({
 }: DeadlineTrackerProps) {
 	const data = useDuePodData({ onUnauthenticated });
 	const player = useAudioPlayer({ onUnauthenticated });
+	const pomodoro = usePomodoro();
 	const itemRefs = useRef<Map<string, HTMLElement>>(new Map());
 	const [editingHandle, setEditingHandle] = useState(false);
 	const [handleDraft, setHandleDraft] = useState(user.username);
@@ -687,6 +689,7 @@ export function DeadlineTracker({
 							{/* Embedded MySpace/Winamp Mini MP3 Player */}
 							<SidebarAudioDeck
 								player={player}
+								pomodoro={pomodoro}
 								onOpenJukebox={() => data.setActiveView("jukebox")}
 							/>
 						</div>
@@ -1008,6 +1011,7 @@ export function DeadlineTracker({
 							{data.activeView === "courses" ? (
 								<CoursesPanel
 									courses={data.courses}
+									deadlines={data.deadlines}
 									loading={data.loadingCourses}
 									creating={data.creatingCourse}
 									busyCourseId={data.busyCourseId}
@@ -1037,6 +1041,7 @@ export function DeadlineTracker({
 					{/* Mobile Docked Now Playing Bar */}
 					<MobileNowPlayingBar
 						player={player}
+						pomodoro={pomodoro}
 						onOpenJukebox={() => data.setActiveView("jukebox")}
 					/>
 

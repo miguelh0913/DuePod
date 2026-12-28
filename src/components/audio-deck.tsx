@@ -1,13 +1,17 @@
 "use client";
 
+import { useState } from "react";
+import { getModeDurationSec } from "@/lib/pomodoro";
 import { formatPlaybackTime } from "@/lib/tracks/validation";
 import { DiscIcon } from "./retro-icons";
 import type { AudioPlayerController } from "./use-audio-player";
+import type { PomodoroController } from "./use-pomodoro";
 
 const EQ_DELAYS = ["0ms", "180ms", "90ms", "280ms", "140ms", "220ms", "60ms"];
 
 interface AudioDeckProps {
 	player: AudioPlayerController;
+	pomodoro: PomodoroController;
 	onOpenJukebox: () => void;
 }
 
@@ -31,7 +35,12 @@ function EqualizerBars({ playing }: { playing: boolean }) {
 }
 
 /** Compact MySpace/Winamp-inspired mini MP3 player for the desktop sidebar */
-export function SidebarAudioDeck({ player, onOpenJukebox }: AudioDeckProps) {
+export function SidebarAudioDeck({
+	player,
+	pomodoro,
+	onOpenJukebox,
+}: AudioDeckProps) {
+	const [showTimer, setShowTimer] = useState(false);
 	const track = player.currentTrack;
 	const hasTracks = player.tracks.length > 0;
 	const trackIndex = track
@@ -193,12 +202,94 @@ export function SidebarAudioDeck({ player, onOpenJukebox }: AudioDeckProps) {
 					{player.playbackError}
 				</p>
 			) : null}
+
+			<div className="border-t border-[var(--dp-chassis-edge)]/50 pt-1.5 space-y-1.5">
+				<div className="flex items-center justify-between gap-1">
+					<button
+						type="button"
+						aria-expanded={showTimer}
+						onClick={() => setShowTimer((open) => !open)}
+						className="duepod-focus inline-flex items-center gap-1 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--dp-muted)] hover:text-[var(--dp-accent)]"
+					>
+						<span>{showTimer ? "▾" : "▸"}</span>
+						<span>{pomodoro.state.mode === "focus" ? "Focus" : "Break"}</span>
+						<span className="tabular-nums text-[var(--dp-ink)]">
+							{pomodoro.formattedTime}
+						</span>
+						{pomodoro.isRunning ? (
+							<span aria-hidden="true" className="text-[var(--dp-ok)]">
+								●
+							</span>
+						) : null}
+					</button>
+					<div className="flex items-center gap-1">
+						<button
+							type="button"
+							aria-label={
+								pomodoro.isRunning
+									? `Pause ${pomodoro.state.mode} timer`
+									: `Start ${pomodoro.state.mode} timer`
+							}
+							onClick={pomodoro.toggleStartPause}
+							className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] font-bold"
+						>
+							{pomodoro.isRunning ? "❚❚" : "▶"}
+						</button>
+						<button
+							type="button"
+							aria-label={`Reset ${pomodoro.state.mode} timer`}
+							onClick={pomodoro.resetTimer}
+							className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] font-bold"
+						>
+							↺
+						</button>
+					</div>
+				</div>
+
+				{showTimer ? (
+					<div className="flex flex-wrap items-center justify-between gap-1 px-0.5 font-mono text-[9px]">
+						<div className="flex items-center gap-1">
+							<button
+								type="button"
+								aria-label={`Switch timer preset (current ${pomodoro.state.preset})`}
+								onClick={pomodoro.togglePreset}
+								className="win-btn duepod-focus px-1.5 py-0.5 font-bold tabular-nums"
+							>
+								{pomodoro.state.preset}
+							</button>
+							<button
+								type="button"
+								onClick={pomodoro.skipMode}
+								className="win-btn duepod-focus px-1.5 py-0.5 uppercase"
+							>
+								{pomodoro.state.mode === "focus" ? "Break" : "Focus"}
+							</button>
+							<button
+								type="button"
+								aria-pressed={pomodoro.state.chimeOn}
+								aria-label="Toggle timer chime"
+								onClick={pomodoro.toggleChime}
+								className="win-btn duepod-focus px-1.5 py-0.5 uppercase"
+							>
+								{pomodoro.state.chimeOn ? "Bell" : "Mute"}
+							</button>
+						</div>
+						<span className="tabular-nums text-[var(--dp-muted)]">
+							{pomodoro.state.completedToday} done
+						</span>
+					</div>
+				) : null}
+			</div>
 		</section>
 	);
 }
 
 /** Ultra-compact Now Playing bar docked cleanly above the mobile click-wheel */
-export function MobileNowPlayingBar({ player, onOpenJukebox }: AudioDeckProps) {
+export function MobileNowPlayingBar({
+	player,
+	pomodoro,
+	onOpenJukebox,
+}: AudioDeckProps) {
 	const track = player.currentTrack;
 	const hasTracks = player.tracks.length > 0;
 
@@ -229,6 +320,28 @@ export function MobileNowPlayingBar({ player, onOpenJukebox }: AudioDeckProps) {
 							: `${player.tracks.length} tracks`}
 					</p>
 				</button>
+
+				{pomodoro.isRunning ||
+				pomodoro.state.remainingSec <
+					getModeDurationSec(pomodoro.state.preset, pomodoro.state.mode) ? (
+					<button
+						type="button"
+						aria-label={
+							pomodoro.isRunning
+								? `Pause ${pomodoro.state.mode} timer`
+								: `Resume ${pomodoro.state.mode} timer`
+						}
+						onClick={pomodoro.toggleStartPause}
+						className={`win-btn duepod-focus h-6 shrink-0 px-1.5 font-mono text-[9px] font-bold tabular-nums ${
+							pomodoro.isRunning
+								? "text-[var(--dp-accent)]"
+								: "text-[var(--dp-muted)] opacity-80"
+						}`}
+					>
+						{pomodoro.isRunning ? "" : "❚❚ "}
+						{pomodoro.formattedTime}
+					</button>
+				) : null}
 
 				{hasTracks ? (
 					<button

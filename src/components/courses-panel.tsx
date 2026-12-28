@@ -1,12 +1,14 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import type { CourseDTO } from "@/lib/deadlines/validation";
+import type { CourseDTO, DeadlineDTO } from "@/lib/deadlines/validation";
+import { computeCourseWeights } from "@/lib/deadlines/weights";
 import { FolderIcon } from "./retro-icons";
 import type { CourseMutationPayload } from "./use-duepod-data";
 
 interface CoursesPanelProps {
 	courses: CourseDTO[];
+	deadlines: DeadlineDTO[];
 	loading: boolean;
 	creating: boolean;
 	busyCourseId: string | null;
@@ -20,6 +22,7 @@ interface CoursesPanelProps {
 
 export function CoursesPanel({
 	courses,
+	deadlines,
 	loading,
 	creating,
 	busyCourseId,
@@ -316,6 +319,70 @@ export function CoursesPanel({
 											<span className="col-span-2 truncate text-[10px] text-[var(--dp-muted)] sm:order-3 sm:col-span-1 sm:px-2 sm:py-2 sm:text-[11px]">
 												{course.term ?? "No term"}
 											</span>
+											{(() => {
+												const w = computeCourseWeights(course.id, deadlines);
+												const scale = Math.max(100, w.totalPct);
+												const survivedW = (w.survivedPct / scale) * 100;
+												const upcomingW = (w.upcomingPct / scale) * 100;
+												return (
+													<div className="col-span-2 pt-1.5 sm:order-5 sm:col-span-4 sm:border-t sm:border-[var(--dp-chassis-edge)]/25 sm:px-2 sm:py-1.5">
+														<div className="mb-1 flex flex-wrap items-center justify-between gap-1 text-[9px] tabular-nums">
+															<span className="text-[var(--dp-muted)]">
+																<span className="font-bold text-[var(--dp-ok)]">
+																	{w.survivedPct}% survived
+																</span>
+																{" · "}
+																<span className="font-bold text-[var(--dp-accent)]">
+																	{w.upcomingPct}% upcoming
+																</span>
+																{w.state === "under"
+																	? ` · ${w.remainingPct}% unmapped`
+																	: null}
+															</span>
+															<span
+																className={
+																	w.state === "over"
+																		? "font-bold text-[var(--dp-danger)]"
+																		: w.state === "exact"
+																			? "font-bold text-[var(--dp-ok)]"
+																			: "text-[var(--dp-muted)]"
+																}
+															>
+																{w.state === "over"
+																	? `${w.totalPct}% — over 100%!`
+																	: w.state === "exact"
+																		? "100% mapped"
+																		: `${w.totalPct}% / 100%`}
+															</span>
+														</div>
+														<div
+															role="progressbar"
+															aria-label={`${course.code} syllabus weight: ${w.totalPct}% mapped`}
+															aria-valuemin={0}
+															aria-valuemax={100}
+															aria-valuenow={Math.min(100, w.totalPct)}
+															className={`flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--dp-glass-sunken)] ${
+																w.state === "over"
+																	? "border border-[var(--dp-danger)]"
+																	: "border border-[var(--dp-chassis-edge)]/50"
+															}`}
+														>
+															{survivedW > 0 ? (
+																<span
+																	style={{ width: `${survivedW}%` }}
+																	className="h-full bg-[var(--dp-ok)]"
+																/>
+															) : null}
+															{upcomingW > 0 ? (
+																<span
+																	style={{ width: `${upcomingW}%` }}
+																	className="h-full bg-[var(--dp-accent)]"
+																/>
+															) : null}
+														</div>
+													</div>
+												);
+											})()}
 										</div>
 									)}
 								</li>
