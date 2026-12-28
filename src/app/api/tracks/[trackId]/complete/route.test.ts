@@ -434,6 +434,26 @@ describe("POST /api/tracks/[trackId]/complete", () => {
 		expect(shortRes.status).toBe(500);
 		expect(mockFailTrack).not.toHaveBeenCalled();
 		expect(mockDeleteTrackObjectBestEffort).not.toHaveBeenCalled();
+
+		const id3Header = new Uint8Array(4096);
+		id3Header.set([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00]);
+		mockInspectTrackObject.mockResolvedValueOnce({
+			sizeBytes: 12000,
+			headerBytes: id3Header,
+			etag: '"etag-short-range"',
+		});
+		mockReadTrackRangeBytes.mockResolvedValueOnce(new Uint8Array(16));
+		const shortRangeRes = await POST(makeReq(), makeCtx());
+		expect(shortRangeRes.status).toBe(500);
+		expect(mockReadTrackRangeBytes).toHaveBeenCalledWith(
+			STAGING_KEY,
+			8202,
+			3798,
+			undefined,
+			'"etag-short-range"',
+		);
+		expect(mockFailTrack).not.toHaveBeenCalled();
+		expect(mockDeleteTrackObjectBestEffort).not.toHaveBeenCalled();
 		spy.mockRestore();
 	});
 });

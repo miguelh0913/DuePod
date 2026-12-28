@@ -66,5 +66,9 @@ describe("mp3 signature verification", () => {
 		expect(() => verifyMp3Bytes(pdf)).toThrow(InvalidMp3Error);
 		const garbage = new Uint8Array([0xff, 0xff, 0xff, 0xff]);
 		expect(hasMp3Signature(garbage)).toBe(false);
+		const truncatedEofFrame = new Uint8Array([0x00, 0xff, 0xfb, 0x90]);
+		expect(hasMp3Signature(truncatedEofFrame)).toBe(false);
+		const exactEofFrame = new Uint8Array([0x00, 0xff, 0xfb, 0x90, 0x64]);
+		expect(hasMp3Signature(exactEofFrame)).toBe(true);
 	});
 });

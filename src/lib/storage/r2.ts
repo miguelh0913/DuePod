@@ -641,14 +641,14 @@ export async function readTrackRangeBytes(
 		return new Uint8Array(0);
 	}
 	const cappedLength = Math.min(length, 4096);
-	if (!Number.isSafeInteger(start + cappedLength - 1)) {
+	if (start > Number.MAX_SAFE_INTEGER - (cappedLength - 1)) {
 		return new Uint8Array(0);
 	}
 
 	if (process.env.NODE_ENV === "production" || isR2Configured()) {
 		const config = getR2Config();
 		const client = createR2Client(config);
-		const rangeEnd = start + cappedLength - 1;
+		const rangeEnd = start + (cappedLength - 1);
 		try {
 			const response = await client.send(
 				new GetObjectCommand({
@@ -688,6 +688,13 @@ export async function readTrackRangeBytes(
 	try {
 		const handle = await open(/*turbopackIgnore: true*/ targetPath, "r");
 		try {
+			if (ifMatchEtag) {
+				const info = await handle.stat();
+				const currentEtag = `${info.size}:${info.mtimeMs}:${info.ino}`;
+				if (currentEtag !== ifMatchEtag) {
+					throw new TrackPreconditionFailedError();
+				}
+			}
 			const buffer = Buffer.alloc(cappedLength);
 			const { bytesRead } = await handle.read(buffer, 0, cappedLength, start);
 			return new Uint8Array(buffer.subarray(0, bytesRead));
@@ -695,6 +702,9 @@ export async function readTrackRangeBytes(
 			await handle.close();
 		}
 	} catch (error) {
+		if (error instanceof TrackPreconditionFailedError) {
+			throw error;
+		}
 		if (
 			error &&
 			typeof error === "object" &&

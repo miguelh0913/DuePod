@@ -14,6 +14,7 @@ import {
 	resolveLocalSyllabusPath,
 	SyllabusTooLargeError,
 	TrackObjectNotFoundError,
+	TrackPreconditionFailedError,
 	TrackTooLargeError,
 	writeLocalSyllabusBytes,
 	writeLocalTrackBytes,
@@ -170,7 +171,13 @@ describe("r2 storage adapter", () => {
 			TrackTooLargeError,
 		);
 
-		const slice = await readTrackRangeBytes(stagingKey, 2, 4, tempDir);
+		const slice = await readTrackRangeBytes(
+			stagingKey,
+			2,
+			4,
+			tempDir,
+			inspected.etag,
+		);
 		expect(Array.from(slice)).toEqual([0x90, 0x64, 1, 2]);
 		expect(
 			(await readTrackRangeBytes(stagingKey, Number.NaN, 4, tempDir))
@@ -182,8 +189,35 @@ describe("r2 storage adapter", () => {
 		expect(
 			(await readTrackRangeBytes(stagingKey, 0, -1, tempDir)).byteLength,
 		).toBe(0);
+		expect(
+			(
+				await readTrackRangeBytes(
+					stagingKey,
+					Number.MAX_SAFE_INTEGER,
+					2,
+					tempDir,
+					"stale:etag:0",
+				)
+			).byteLength,
+		).toBe(0);
+		await expect(
+			readTrackRangeBytes(stagingKey, 0, 4, tempDir, "stale:etag:0"),
+		).rejects.toThrow(TrackPreconditionFailedError);
+		await expect(
+			copyTrackToVerifiedObject(
+				stagingKey,
+				generateVerifiedTrackObjectKey(USER_ID),
+				tempDir,
+				"stale:etag:0",
+			),
+		).rejects.toThrow(TrackPreconditionFailedError);
 
-		await copyTrackToVerifiedObject(stagingKey, verifiedKey, tempDir);
+		await copyTrackToVerifiedObject(
+			stagingKey,
+			verifiedKey,
+			tempDir,
+			inspected.etag,
+		);
 		const copied = await inspectTrackObject(verifiedKey, 1024, tempDir);
 		expect(Array.from(copied.headerBytes)).toEqual(Array.from(bytes));
 

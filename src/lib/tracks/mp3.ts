@@ -44,7 +44,7 @@ export function hasMpegLayer3FrameSync(
 	if (bytes.byteLength - startOffset < 4) {
 		return false;
 	}
-	const scanLimit = Math.min(bytes.byteLength - 2, startOffset + 4096);
+	const scanLimit = Math.min(bytes.byteLength - 3, startOffset + 4096);
 	for (let i = Math.max(0, startOffset); i < scanLimit; i += 1) {
 		const b0 = bytes[i] ?? 0;
 		const b1 = bytes[i + 1] ?? 0;
