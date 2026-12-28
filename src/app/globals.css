@@ -792,6 +792,10 @@ body {
 	cursor: wait;
 }
 
+.win-raised.duepod-undo-toast {
+	border-color: var(--dp-accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.win-raised.duepod-skin-card:hover:where(:not([aria-disabled="true"])) {
 		transform: none;

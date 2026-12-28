@@ -134,6 +134,10 @@ export function DeadlineTracker({
 	const [handleDraft, setHandleDraft] = useState(user.username);
 	const [showHelp, setShowHelp] = useState(false);
 	const [showSkinLibrary, setShowSkinLibrary] = useState(false);
+	const [flushingSignOut, setFlushingSignOut] = useState(false);
+	const [editingDeadlineId, setEditingDeadlineId] = useState<string | null>(
+		null,
+	);
 	const isLibraryThemeActive = !QUICK_PICK_THEME_PRESETS.some(
 		(preset) => preset.id === themeConfig.preset,
 	);
@@ -164,6 +168,19 @@ export function DeadlineTracker({
 		},
 		[handleDraft, onHandleChange],
 	);
+
+	const handleSignOutClick = useCallback(async () => {
+		if (signingOut || flushingSignOut) return;
+		setFlushingSignOut(true);
+		try {
+			const flushed = await data.flushPendingDelete({ skipReload: true });
+			if (flushed) {
+				await onSignOut();
+			}
+		} finally {
+			setFlushingSignOut(false);
+		}
+	}, [data, flushingSignOut, onSignOut, signingOut]);
 
 	const registerItemRef = useCallback(
 		(id: string, element: HTMLElement | null) => {
@@ -221,9 +238,16 @@ export function DeadlineTracker({
 	}, [data]);
 
 	useEffect(() => {
+		if (data.activeView !== "shame" && editingDeadlineId !== null) {
+			setEditingDeadlineId(null);
+		}
+	}, [data.activeView, editingDeadlineId]);
+
+	useEffect(() => {
 		function handleKeyDown(event: KeyboardEvent) {
 			if (
 				showSkinLibrary ||
+				(data.activeView === "shame" && editingDeadlineId !== null) ||
 				event.metaKey ||
 				event.ctrlKey ||
 				event.altKey ||
@@ -237,7 +261,21 @@ export function DeadlineTracker({
 			} else if (event.key === "k" || event.key === "ArrowUp") {
 				event.preventDefault();
 				stepSelection(-1);
+			} else if (event.key === "e" && data.activeView === "shame") {
+				if (
+					data.selectedDeadlineId &&
+					data.busyDeadlineId !== data.selectedDeadlineId
+				) {
+					event.preventDefault();
+					setEditingDeadlineId(data.selectedDeadlineId);
+				}
 			} else if (event.key === "Enter") {
+				if (
+					event.target instanceof Element &&
+					event.target.closest("button, a, [role='button']")
+				) {
+					return;
+				}
 				if (data.activeView === "shame" || data.activeView === "fame") {
 					event.preventDefault();
 					handleSelectAction();
@@ -247,7 +285,15 @@ export function DeadlineTracker({
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [data.activeView, handleSelectAction, showSkinLibrary, stepSelection]);
+	}, [
+		data.activeView,
+		data.busyDeadlineId,
+		data.selectedDeadlineId,
+		editingDeadlineId,
+		handleSelectAction,
+		showSkinLibrary,
+		stepSelection,
+	]);
 
 	const selectedItem = data.activeList.find(
 		(item) => item.id === data.selectedDeadlineId,
@@ -440,6 +486,7 @@ export function DeadlineTracker({
 							<kbd className="font-bold">↓</kbd> down &middot;{" "}
 							<kbd className="font-bold">k</kbd>/
 							<kbd className="font-bold">↑</kbd> up &middot;{" "}
+							<kbd className="font-bold">e</kbd> edit &middot;{" "}
 							<kbd className="font-bold">Enter</kbd> toggle survived &middot;
 							Click emoji next to handle for mood status
 						</span>
@@ -728,8 +775,8 @@ export function DeadlineTracker({
 								</a>
 								<button
 									type="button"
-									disabled={signingOut}
-									onClick={() => void onSignOut()}
+									disabled={signingOut || flushingSignOut}
+									onClick={() => void handleSignOutClick()}
 									className="win-btn duepod-focus px-2 py-1 font-mono text-[10px] uppercase disabled:opacity-50"
 								>
 									{signingOut ? "..." : "Sign out"}
@@ -812,8 +859,8 @@ export function DeadlineTracker({
 								</a>
 								<button
 									type="button"
-									disabled={signingOut}
-									onClick={() => void onSignOut()}
+									disabled={signingOut || flushingSignOut}
+									onClick={() => void handleSignOutClick()}
 									className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] uppercase"
 								>
 									Out
@@ -930,8 +977,11 @@ export function DeadlineTracker({
 									submitting={data.submittingDeadline}
 									busyDeadlineId={data.busyDeadlineId}
 									selectedDeadlineId={data.selectedDeadlineId}
+									editingDeadlineId={editingDeadlineId}
+									onEditingDeadlineChange={setEditingDeadlineId}
 									onSelectDeadline={data.setSelectedDeadlineId}
 									onCreateDeadline={data.createDeadline}
+									onUpdateDeadline={data.updateDeadline}
 									onToggleStatus={data.toggleDeadlineStatus}
 									onDeleteDeadline={data.deleteDeadline}
 									registerItemRef={registerItemRef}
@@ -1035,6 +1085,34 @@ export function DeadlineTracker({
 				onSelect={onThemeChange}
 				onClose={() => setShowSkinLibrary(false)}
 			/>
+
+			{data.undoToast ? (
+				<div
+					inert={showSkinLibrary || undefined}
+					className="win-raised duepod-undo-toast fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex items-center justify-between gap-2 px-2.5 py-1.5 font-mono text-xs text-[var(--dp-ink)] shadow-lg md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-96"
+				>
+					<span role="status" className="min-w-0 truncate">
+						{data.undoToast.message}
+					</span>
+					<div className="flex shrink-0 items-center gap-1">
+						<button
+							type="button"
+							onClick={() => void data.undoLastAction()}
+							className="win-btn-accent duepod-focus h-6 px-2 text-[10px] font-bold uppercase"
+						>
+							Undo
+						</button>
+						<button
+							type="button"
+							aria-label="Dismiss undo notification"
+							onClick={data.dismissUndoToast}
+							className="win-btn duepod-focus flex h-6 w-6 items-center justify-center text-[10px] font-bold"
+						>
+							×
+						</button>
+					</div>
+				</div>
+			) : null}
 		</div>
 	);
 }

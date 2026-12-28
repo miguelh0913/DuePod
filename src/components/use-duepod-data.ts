@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
 	CourseDTO,
 	DeadlineDTO,
 	DeadlineType,
+	UpdateDeadlineInput,
 } from "@/lib/deadlines/validation";
-import type { MoodLabel } from "@/lib/mood/engine";
+import { computeMood } from "@/lib/mood/engine";
 import {
 	ALL_COURSES_FILTER,
 	type DuePodView,
@@ -20,6 +21,15 @@ export interface CreateDeadlinePayload {
 	weightPct: number;
 	courseId?: string;
 }
+
+export interface UndoToastState {
+	id: number;
+	kind: "status" | "delete";
+	deadline: DeadlineDTO;
+	message: string;
+}
+
+const UNDO_TIMEOUT_MS = 5000;
 
 export interface CourseMutationPayload {
 	code: string;
@@ -49,8 +59,6 @@ async function readErrorMessage(
 export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 	const [deadlines, setDeadlines] = useState<DeadlineDTO[]>([]);
 	const [courses, setCourses] = useState<CourseDTO[]>([]);
-	const [mood, setMood] = useState<MoodLabel>("Chill");
-	const [stressPct, setStressPct] = useState(0);
 
 	const [loadingDeadlines, setLoadingDeadlines] = useState(true);
 	const [loadingCourses, setLoadingCourses] = useState(true);
@@ -61,6 +69,21 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [undoToast, setUndoToast] = useState<UndoToastState | null>(null);
+	const [pendingDeleteIds, setPendingDeleteIds] = useState<Set<string>>(
+		() => new Set(),
+	);
+	const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pendingDeleteRef = useRef<DeadlineDTO | null>(null);
+	const inFlightDeletesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const deadlinesReqSeqRef = useRef(0);
+	const confirmedDeletedIdsRef = useRef<Set<string>>(new Set());
+	const undoHandledToastIdRef = useRef<number | null>(null);
+	const toastSeqRef = useRef(0);
+	const onUnauthenticatedRef = useRef(onUnauthenticated);
+	useEffect(() => {
+		onUnauthenticatedRef.current = onUnauthenticated;
+	}, [onUnauthenticated]);
 
 	const [activeView, setActiveView] = useState<DuePodView>("shame");
 	const [courseFilter, setCourseFilter] = useState<string>(ALL_COURSES_FILTER);
@@ -69,38 +92,46 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 	);
 
 	const loadDeadlines = useCallback(async () => {
+		const seq = ++deadlinesReqSeqRef.current;
 		try {
 			const response = await fetch("/api/deadlines", { cache: "no-store" });
+			if (seq !== deadlinesReqSeqRef.current) return;
 			if (response.status === 401) {
-				onUnauthenticated?.();
+				onUnauthenticatedRef.current?.();
 				return;
 			}
 			const data = (await response.json()) as {
 				deadlines?: DeadlineDTO[];
-				mood?: MoodLabel;
-				stressPct?: number;
 				error?: string;
 			};
+			if (seq !== deadlinesReqSeqRef.current) return;
 			if (!response.ok) {
 				throw new Error(data.error ?? "Failed to load deadlines.");
 			}
-			setDeadlines(data.deadlines ?? []);
-			setMood(data.mood ?? "Chill");
-			setStressPct(data.stressPct ?? 0);
+			const deleted = confirmedDeletedIdsRef.current;
+			const nextRows = data.deadlines ?? [];
+			setDeadlines(
+				deleted.size === 0
+					? nextRows
+					: nextRows.filter((d) => !deleted.has(d.id)),
+			);
 		} catch (err) {
+			if (seq !== deadlinesReqSeqRef.current) return;
 			setError(
 				err instanceof Error ? err.message : "Failed to load deadlines.",
 			);
 		} finally {
-			setLoadingDeadlines(false);
+			if (seq === deadlinesReqSeqRef.current) {
+				setLoadingDeadlines(false);
+			}
 		}
-	}, [onUnauthenticated]);
+	}, []);
 
 	const loadCourses = useCallback(async () => {
 		try {
 			const response = await fetch("/api/courses", { cache: "no-store" });
 			if (response.status === 401) {
-				onUnauthenticated?.();
+				onUnauthenticatedRef.current?.();
 				return;
 			}
 			const data = (await response.json()) as {
@@ -116,7 +147,7 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		} finally {
 			setLoadingCourses(false);
 		}
-	}, [onUnauthenticated]);
+	}, []);
 
 	const refreshAll = useCallback(async () => {
 		setError(null);
@@ -127,9 +158,22 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		void refreshAll();
 	}, [refreshAll]);
 
+	const visibleDeadlines = useMemo(
+		() =>
+			pendingDeleteIds.size === 0
+				? deadlines
+				: deadlines.filter((d) => !pendingDeleteIds.has(d.id)),
+		[deadlines, pendingDeleteIds],
+	);
+
+	const effectiveMood = useMemo(
+		() => computeMood(visibleDeadlines),
+		[visibleDeadlines],
+	);
+
 	const partitioned = useMemo(
-		() => partitionDeadlines(deadlines, courseFilter),
-		[deadlines, courseFilter],
+		() => partitionDeadlines(visibleDeadlines, courseFilter),
+		[visibleDeadlines, courseFilter],
 	);
 
 	const activeList = useMemo(() => {
@@ -155,6 +199,128 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		setError(null);
 		setNotice(null);
 	}, []);
+
+	const clearUndoTimer = useCallback(() => {
+		if (undoTimerRef.current) {
+			clearTimeout(undoTimerRef.current);
+			undoTimerRef.current = null;
+		}
+	}, []);
+
+	const commitPendingDelete = useCallback(
+		(
+			deadline: DeadlineDTO,
+			options?: { keepalive?: boolean; skipReload?: boolean },
+		): Promise<boolean> => {
+			const existing = inFlightDeletesRef.current.get(deadline.id);
+			if (existing) {
+				return existing;
+			}
+			const task = (async () => {
+				try {
+					const response = await fetch(`/api/deadlines/${deadline.id}`, {
+						method: "DELETE",
+						keepalive: options?.keepalive,
+					});
+					if (response.status === 401) {
+						onUnauthenticatedRef.current?.();
+						return false;
+					}
+					if (!response.ok && response.status !== 404) {
+						throw new Error(
+							await readErrorMessage(response, "Failed to delete deadline."),
+						);
+					}
+					confirmedDeletedIdsRef.current.add(deadline.id);
+					setDeadlines((current) =>
+						current.filter((d) => d.id !== deadline.id),
+					);
+					if (
+						response.status !== 404 &&
+						!options?.keepalive &&
+						!options?.skipReload
+					) {
+						await loadDeadlines();
+					}
+					return true;
+				} catch (err) {
+					setError(
+						err instanceof Error ? err.message : "Failed to delete deadline.",
+					);
+					return false;
+				} finally {
+					inFlightDeletesRef.current.delete(deadline.id);
+					setPendingDeleteIds((current) => {
+						if (!current.has(deadline.id)) return current;
+						const next = new Set(current);
+						next.delete(deadline.id);
+						return next;
+					});
+				}
+			})();
+			inFlightDeletesRef.current.set(deadline.id, task);
+			return task;
+		},
+		[loadDeadlines],
+	);
+
+	const flushPendingDelete = useCallback(
+		async (options?: {
+			skipReload?: boolean;
+			keepalive?: boolean;
+		}): Promise<boolean> => {
+			const pending = pendingDeleteRef.current;
+			const tasks = [...inFlightDeletesRef.current.values()];
+			if (pending) {
+				clearUndoTimer();
+				setUndoToast(null);
+				pendingDeleteRef.current = null;
+				tasks.push(
+					commitPendingDelete(pending, {
+						skipReload: options?.skipReload,
+						keepalive: options?.keepalive,
+					}),
+				);
+			}
+			if (tasks.length === 0) {
+				return true;
+			}
+			const results = await Promise.all(tasks);
+			return results.every(Boolean);
+		},
+		[clearUndoTimer, commitPendingDelete],
+	);
+
+	const dismissUndoToast = useCallback(() => {
+		clearUndoTimer();
+		setUndoToast(null);
+		void flushPendingDelete({ keepalive: true });
+	}, [clearUndoTimer, flushPendingDelete]);
+
+	useEffect(() => {
+		const flushOnHide = () => {
+			const pending = pendingDeleteRef.current;
+			if (!pending) return;
+			clearUndoTimer();
+			setUndoToast(null);
+			pendingDeleteRef.current = null;
+			void commitPendingDelete(pending, { keepalive: true });
+		};
+		const onVisibilityChange = () => {
+			if (document.visibilityState === "hidden") {
+				flushOnHide();
+			}
+		};
+		window.addEventListener("beforeunload", flushOnHide);
+		window.addEventListener("pagehide", flushOnHide);
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			window.removeEventListener("beforeunload", flushOnHide);
+			window.removeEventListener("pagehide", flushOnHide);
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			clearUndoTimer();
+		};
+	}, [clearUndoTimer, commitPendingDelete]);
 
 	const createDeadline = useCallback(
 		async (payload: CreateDeadlinePayload): Promise<boolean> => {
@@ -190,20 +356,22 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		[clearMessages, loadDeadlines, onUnauthenticated],
 	);
 
-	const toggleDeadlineStatus = useCallback(
-		async (deadline: DeadlineDTO): Promise<boolean> => {
-			const nextStatus =
-				deadline.status === "upcoming" ? "survived" : "upcoming";
+	const updateDeadline = useCallback(
+		async (
+			deadlineId: string,
+			payload: UpdateDeadlineInput,
+			customNotice?: string,
+		): Promise<boolean> => {
 			clearMessages();
-			setBusyDeadlineId(deadline.id);
+			setBusyDeadlineId(deadlineId);
 			try {
-				const response = await fetch(`/api/deadlines/${deadline.id}`, {
+				const response = await fetch(`/api/deadlines/${deadlineId}`, {
 					method: "PATCH",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ status: nextStatus }),
+					body: JSON.stringify(payload),
 				});
 				if (response.status === 401) {
-					onUnauthenticated?.();
+					onUnauthenticatedRef.current?.();
 					return false;
 				}
 				if (!response.ok) {
@@ -211,11 +379,7 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 						await readErrorMessage(response, "Failed to update deadline."),
 					);
 				}
-				setNotice(
-					nextStatus === "survived"
-						? `Survived "${deadline.title}"!`
-						: `Restored "${deadline.title}" to Wall of Shame.`,
-				);
+				setNotice(customNotice ?? "Deadline updated.");
 				await loadDeadlines();
 				return true;
 			} catch (err) {
@@ -224,43 +388,142 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 				);
 				return false;
 			} finally {
-				setBusyDeadlineId(null);
+				setBusyDeadlineId((current) =>
+					current === deadlineId ? null : current,
+				);
 			}
 		},
-		[clearMessages, loadDeadlines, onUnauthenticated],
+		[clearMessages, loadDeadlines],
 	);
 
-	const deleteDeadline = useCallback(
-		async (deadlineId: string): Promise<boolean> => {
+	const toggleDeadlineStatus = useCallback(
+		async (deadline: DeadlineDTO): Promise<boolean> => {
+			const nextStatus =
+				deadline.status === "upcoming" ? "survived" : "upcoming";
 			clearMessages();
-			setBusyDeadlineId(deadlineId);
+			const seq = ++toastSeqRef.current;
+			setBusyDeadlineId(deadline.id);
 			try {
-				const response = await fetch(`/api/deadlines/${deadlineId}`, {
-					method: "DELETE",
+				const response = await fetch(`/api/deadlines/${deadline.id}`, {
+					method: "PATCH",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ status: nextStatus }),
 				});
 				if (response.status === 401) {
-					onUnauthenticated?.();
+					onUnauthenticatedRef.current?.();
 					return false;
 				}
 				if (!response.ok) {
 					throw new Error(
-						await readErrorMessage(response, "Failed to delete deadline."),
+						await readErrorMessage(response, "Failed to update deadline."),
 					);
 				}
-				setNotice("Deadline deleted.");
+				if (seq === toastSeqRef.current && !pendingDeleteRef.current) {
+					clearUndoTimer();
+					setUndoToast({
+						id: seq,
+						kind: "status",
+						deadline,
+						message:
+							nextStatus === "survived"
+								? `Survived "${deadline.title}".`
+								: `Restored "${deadline.title}".`,
+					});
+					undoTimerRef.current = setTimeout(() => {
+						setUndoToast(null);
+						undoTimerRef.current = null;
+					}, UNDO_TIMEOUT_MS);
+				}
 				await loadDeadlines();
 				return true;
 			} catch (err) {
 				setError(
-					err instanceof Error ? err.message : "Failed to delete deadline.",
+					err instanceof Error ? err.message : "Failed to update deadline.",
 				);
 				return false;
 			} finally {
-				setBusyDeadlineId(null);
+				setBusyDeadlineId((current) =>
+					current === deadline.id ? null : current,
+				);
 			}
 		},
-		[clearMessages, loadDeadlines, onUnauthenticated],
+		[clearMessages, clearUndoTimer, loadDeadlines],
 	);
+
+	const deleteDeadline = useCallback(
+		async (deadlineId: string): Promise<boolean> => {
+			const target = deadlines.find((d) => d.id === deadlineId);
+			if (!target) {
+				return false;
+			}
+			clearMessages();
+			clearUndoTimer();
+			const previousPending = pendingDeleteRef.current;
+			if (previousPending && previousPending.id !== deadlineId) {
+				pendingDeleteRef.current = null;
+				void commitPendingDelete(previousPending, {
+					keepalive: true,
+					skipReload: true,
+				});
+			}
+			pendingDeleteRef.current = target;
+			setPendingDeleteIds((current) => {
+				const next = new Set(current);
+				next.add(deadlineId);
+				return next;
+			});
+			toastSeqRef.current += 1;
+			setUndoToast({
+				id: toastSeqRef.current,
+				kind: "delete",
+				deadline: target,
+				message: `Deleted "${target.title}".`,
+			});
+			undoTimerRef.current = setTimeout(() => {
+				const pending = pendingDeleteRef.current;
+				undoTimerRef.current = null;
+				setUndoToast(null);
+				if (pending?.id === deadlineId) {
+					pendingDeleteRef.current = null;
+					void commitPendingDelete(pending);
+				}
+			}, UNDO_TIMEOUT_MS);
+			return true;
+		},
+		[clearMessages, clearUndoTimer, commitPendingDelete, deadlines],
+	);
+
+	const undoLastAction = useCallback(async (): Promise<void> => {
+		const toast = undoToast;
+		if (!toast || undoHandledToastIdRef.current === toast.id) return;
+		undoHandledToastIdRef.current = toast.id;
+		clearUndoTimer();
+		setUndoToast(null);
+		if (toast.kind === "delete") {
+			if (pendingDeleteRef.current?.id !== toast.deadline.id) {
+				return;
+			}
+			pendingDeleteRef.current = null;
+			setPendingDeleteIds((current) => {
+				if (!current.has(toast.deadline.id)) return current;
+				const next = new Set(current);
+				next.delete(toast.deadline.id);
+				return next;
+			});
+			clearMessages();
+			setNotice(`Restored "${toast.deadline.title}".`);
+			return;
+		}
+		const noticeMessage =
+			toast.deadline.status === "survived"
+				? `Moved "${toast.deadline.title}" back to Hall of Fame.`
+				: `Restored "${toast.deadline.title}" to Wall of Shame.`;
+		await updateDeadline(
+			toast.deadline.id,
+			{ status: toast.deadline.status },
+			noticeMessage,
+		);
+	}, [clearMessages, clearUndoTimer, undoToast, updateDeadline]);
 
 	const createCourse = useCallback(
 		async (payload: CourseMutationPayload): Promise<boolean> => {
@@ -338,11 +601,15 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 			clearMessages();
 			setBusyCourseId(courseId);
 			try {
+				const flushed = await flushPendingDelete();
+				if (!flushed) {
+					return false;
+				}
 				const response = await fetch(`/api/courses/${courseId}`, {
 					method: "DELETE",
 				});
 				if (response.status === 401) {
-					onUnauthenticated?.();
+					onUnauthenticatedRef.current?.();
 					return false;
 				}
 				if (!response.ok) {
@@ -365,23 +632,23 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 				setBusyCourseId(null);
 			}
 		},
-		[clearMessages, loadCourses, onUnauthenticated],
+		[clearMessages, flushPendingDelete, loadCourses],
 	);
 
 	const totalUpcomingCount = useMemo(
-		() => deadlines.filter((d) => d.status === "upcoming").length,
-		[deadlines],
+		() => visibleDeadlines.filter((d) => d.status === "upcoming").length,
+		[visibleDeadlines],
 	);
 	const totalSurvivedCount = useMemo(
-		() => deadlines.filter((d) => d.status === "survived").length,
-		[deadlines],
+		() => visibleDeadlines.filter((d) => d.status === "survived").length,
+		[visibleDeadlines],
 	);
 
 	return {
-		deadlines,
+		deadlines: visibleDeadlines,
 		courses,
-		mood,
-		stressPct,
+		mood: effectiveMood.mood,
+		stressPct: effectiveMood.stressPct,
 		loading: loadingDeadlines || loadingCourses,
 		loadingDeadlines,
 		loadingCourses,
@@ -391,6 +658,10 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		busyCourseId,
 		error,
 		notice,
+		undoToast,
+		undoLastAction,
+		dismissUndoToast,
+		flushPendingDelete,
 		activeView,
 		setActiveView,
 		courseFilter,
@@ -405,6 +676,7 @@ export function useDuePodData({ onUnauthenticated }: UseDuePodDataOptions) {
 		refreshAll,
 		loadDeadlines,
 		createDeadline,
+		updateDeadline,
 		toggleDeadlineStatus,
 		deleteDeadline,
 		createCourse,

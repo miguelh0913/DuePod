@@ -10,6 +10,7 @@ import type {
 	DeadlineDTO,
 	DeadlineStatus,
 	UpdateCourseInput,
+	UpdateDeadlineInput,
 } from "./validation";
 
 export class CourseNotFoundError extends Error {
@@ -190,47 +191,86 @@ export async function createDeadline(
 	};
 }
 
-export async function updateDeadlineStatus(
+export async function updateDeadline(
 	userId: string,
 	id: string,
-	status: DeadlineStatus,
+	input: UpdateDeadlineInput,
 	db?: Database,
 ): Promise<DeadlineDTO | null> {
 	const client = db ?? getDb();
-	const [updated] = await client
-		.update(deadlines)
-		.set({
-			status,
-			completedAt: status === "survived" ? new Date() : null,
-		})
-		.where(and(eq(deadlines.id, id), eq(deadlines.userId, userId)))
-		.returning();
+	return client.transaction(async (tx) => {
+		let courseCode: string | null = null;
+		if (input.courseId !== undefined) {
+			const [targetCourse] = await tx
+				.select({ code: courses.code })
+				.from(courses)
+				.where(and(eq(courses.id, input.courseId), eq(courses.userId, userId)))
+				.for("key share")
+				.limit(1);
+			if (!targetCourse) {
+				throw new CourseNotFoundError(input.courseId);
+			}
+			courseCode = targetCourse.code;
+		}
 
-	if (!updated) {
-		return null;
-	}
+		const updates: {
+			title?: string;
+			type?: DeadlineDTO["type"];
+			dueAt?: Date;
+			weightPct?: number;
+			courseId?: string;
+			status?: DeadlineStatus;
+			completedAt?: Date | null;
+		} = {};
 
-	const [course] = await client
-		.select({ code: courses.code })
-		.from(courses)
-		.where(and(eq(courses.id, updated.courseId), eq(courses.userId, userId)))
-		.limit(1);
+		if (input.title !== undefined) updates.title = input.title;
+		if (input.type !== undefined) updates.type = input.type;
+		if (input.dueAt !== undefined) updates.dueAt = new Date(input.dueAt);
+		if (input.weightPct !== undefined) updates.weightPct = input.weightPct;
+		if (input.courseId !== undefined) updates.courseId = input.courseId;
+		if (input.status !== undefined) {
+			updates.status = input.status;
+			updates.completedAt = input.status === "survived" ? new Date() : null;
+		}
 
-	if (!course) {
-		return null;
-	}
+		const [updated] = await tx
+			.update(deadlines)
+			.set(updates)
+			.where(and(eq(deadlines.id, id), eq(deadlines.userId, userId)))
+			.returning();
 
-	return {
-		id: updated.id,
-		courseId: updated.courseId,
-		courseCode: course.code,
-		title: updated.title,
-		type: updated.type,
-		dueAt: updated.dueAt.toISOString(),
-		weightPct: updated.weightPct,
-		status: updated.status,
-		completedAt: updated.completedAt ? updated.completedAt.toISOString() : null,
-	};
+		if (!updated) {
+			return null;
+		}
+
+		if (courseCode === null) {
+			const [course] = await tx
+				.select({ code: courses.code })
+				.from(courses)
+				.where(
+					and(eq(courses.id, updated.courseId), eq(courses.userId, userId)),
+				)
+				.limit(1);
+			if (!course) {
+				return null;
+			}
+			courseCode = course.code;
+		}
+
+		return {
+			id: updated.id,
+			courseId: updated.courseId,
+			courseCode,
+			title: updated.title,
+			type: updated.type,
+			dueAt: updated.dueAt.toISOString(),
+			weightPct: updated.weightPct,
+			status: updated.status,
+			completedAt: updated.completedAt
+				? updated.completedAt.toISOString()
+				: null,
+		};
+	});
 }
 
 export async function deleteDeadline(

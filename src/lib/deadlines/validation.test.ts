@@ -130,21 +130,63 @@ describe("deadlineIdParamSchema", () => {
 });
 
 describe("updateDeadlineSchema", () => {
-	it("accepts upcoming and survived status updates only", () => {
+	it("accepts status or editable deadline fields and rejects empty or unknown fields", () => {
 		expect(updateDeadlineSchema.safeParse({ status: "upcoming" }).success).toBe(
 			true,
 		);
 		expect(updateDeadlineSchema.safeParse({ status: "survived" }).success).toBe(
 			true,
 		);
+		expect(
+			updateDeadlineSchema.safeParse({
+				title: "  Updated Exam  ",
+				type: "exam",
+				dueAt: "2026-10-20T18:00:00.000Z",
+				weightPct: 30,
+				courseId: VALID_UUID,
+			}).success,
+		).toBe(true);
+		expect(
+			updateDeadlineSchema.safeParse({ title: "Only title" }).success,
+		).toBe(true);
 		expect(updateDeadlineSchema.safeParse({}).success).toBe(false);
 		expect(updateDeadlineSchema.safeParse({ status: "archived" }).success).toBe(
+			false,
+		);
+		expect(updateDeadlineSchema.safeParse({ weightPct: 120 }).success).toBe(
+			false,
+		);
+		expect(updateDeadlineSchema.safeParse({ weightPct: -1 }).success).toBe(
+			false,
+		);
+		expect(
+			updateDeadlineSchema.safeParse({ weightPct: Number.NaN }).success,
+		).toBe(false);
+		expect(
+			updateDeadlineSchema.safeParse({ dueAt: "not-a-date" }).success,
+		).toBe(false);
+		expect(updateDeadlineSchema.safeParse({ type: "essay" }).success).toBe(
+			false,
+		);
+		expect(updateDeadlineSchema.safeParse({ courseId: "bad" }).success).toBe(
+			false,
+		);
+		expect(
+			updateDeadlineSchema.safeParse({ title: "a".repeat(201) }).success,
+		).toBe(false);
+		expect(updateDeadlineSchema.safeParse({ title: "   " }).success).toBe(
 			false,
 		);
 		expect(
 			updateDeadlineSchema.safeParse({
 				status: "survived",
 				userId: VALID_UUID,
+			}).success,
+		).toBe(false);
+		expect(
+			updateDeadlineSchema.safeParse({
+				title: "Exam",
+				extra: "nope",
 			}).success,
 		).toBe(false);
 	});

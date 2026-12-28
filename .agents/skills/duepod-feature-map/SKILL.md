@@ -103,6 +103,7 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 | "mobile player bar" / "bar above the wheel" | **MobileNowPlayingBar** | `src/components/audio-deck.tsx` | Compact docked bar with play/pause, track title/time (opens Jukebox), and next button. |
 | "theme buttons" / "skin swatches" / "color squares" / "more skins" | **Skin Preset Switcher & SkinLibraryModal** (4 quick-picks + `More` → 12-theme grid) | `src/components/deadline-tracker.tsx`, `src/components/skin-library-modal.tsx`, `src/lib/theme/presets.ts`, `src/app/globals.css` | Frutiger Aero, Metalheart chrome, and Glass & Prism skins saved via `PATCH /api/profile/theme`. Sets `data-theme` on root in `app-shell.tsx`. |
 | "bottom bar" / "footer strip" | **Desktop WinRAR Status Bar** | `src/components/deadline-tracker.tsx` (`<footer>`) | Sunken panes: upcoming count, survived count, Mood %, playing track, `ONLINE`. |
+| "undo popup" / "undo toast" | **5-Second Undo Toast** (`duepod-undo-toast`) | `src/components/deadline-tracker.tsx`, `src/components/use-duepod-data.ts` | Viewport-fixed toast outside `.win-window` for delayed delete and status-toggle Undo. |
 | "round wheel" / "iPod wheel" / "click wheel" | **ClickWheel** | `src/components/click-wheel.tsx` | Mobile-only rotary scrub (`computeWheelStep`), `MENU`, `◀◀`, `▶▶`, center `OK`, bottom `FAME`/`SHAME` toggle. |
 | "login screen" / "email OTP box" | **AuthPanel** | `src/components/auth-panel.tsx` | 2-step `.edu` email → 6-digit OTP verification (`POST /api/auth/request` & `/verify`). |
 | "loading screen" | **AppShell Loading Window** | `src/components/app-shell.tsx` | Shown while `GET /api/auth/me` checks session. |
@@ -114,8 +115,8 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 
 | View key | Label / Short | Archive name | Component | Primary Hook / API |
 | :--- | :--- | :--- | :--- | :--- |
-| `shame` | Wall of Shame / `Shame` | `upcoming_trauma.rar` | `src/components/wall-of-shame-view.tsx` | `use-duepod-data.ts` → `GET/POST /api/deadlines`, `PATCH/DELETE /api/deadlines/[id]` |
-| `fame` | Hall of Fame / `Fame` | `survived_trophies.rar` | `src/components/hall-of-fame-view.tsx` | `use-duepod-data.ts` → `PATCH/DELETE /api/deadlines/[id]` |
+| `shame` | Wall of Shame / `Shame` | `upcoming_trauma.rar` | `src/components/wall-of-shame-view.tsx` | `use-duepod-data.ts` → `GET/POST /api/deadlines`, `PATCH/DELETE /api/deadlines/[id]` (inline Edit, `e` shortcut, 5s Undo toast) |
+| `fame` | Hall of Fame / `Fame` | `survived_trophies.rar` | `src/components/hall-of-fame-view.tsx` | `use-duepod-data.ts` → `PATCH/DELETE /api/deadlines/[id]` (5s Undo toast) |
 | `courses` | Courses / `Class` | `courses_dir` | `src/components/courses-panel.tsx` | `use-duepod-data.ts` → `GET/POST /api/courses`, `PATCH/DELETE /api/courses/[id]` |
 | `syllabus` | Syllabus PDF / `PDF` | `import_syllabus.pdf` | `src/components/syllabus-uploader.tsx` | `POST /api/syllabi/presign`, `POST /api/syllabi/[jobId]/parse`, `GET /api/syllabi/[jobId]`, `POST /api/deadlines/batch` |
 | `jukebox` | Jukebox / `MP3` | `my_playlist.m3u` | `src/components/jukebox-view.tsx` | `use-audio-player.ts` → `GET /api/tracks`, `POST /api/tracks/presign`, `POST /api/tracks/[trackId]/complete`, `GET /api/tracks/[trackId]/stream`, `PATCH/DELETE /api/tracks/[trackId]` |

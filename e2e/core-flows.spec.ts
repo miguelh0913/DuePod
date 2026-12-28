@@ -108,8 +108,36 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 			page.getByText("Organic Chemistry Midterm", { exact: true }),
 		).toBeVisible();
 		await page
-			.getByRole("button", { name: "Delete Organic Chemistry Midterm" })
+			.getByRole("button", { name: "Edit Organic Chemistry Midterm" })
 			.click();
+		const editForm = page.getByRole("form", {
+			name: "Edit Organic Chemistry Midterm",
+		});
+		await editForm
+			.getByLabel("Title")
+			.fill("Organic Chemistry Midterm Revised");
+		await editForm.getByRole("button", { name: "Save" }).click();
+		await expect(
+			page.getByText("Organic Chemistry Midterm Revised"),
+		).toBeVisible();
+
+		await page
+			.getByRole("button", { name: "Delete Organic Chemistry Midterm Revised" })
+			.click();
+		await expect(page.getByText("ZERO UPCOMING TRAUMA")).toBeVisible();
+		await expect(page.getByText(/Chill · 0%/)).toBeVisible();
+		await page.getByRole("button", { name: "Undo", exact: true }).click();
+		await expect(
+			page.getByText("Organic Chemistry Midterm Revised", { exact: true }),
+		).toBeVisible();
+		await page
+			.getByRole("button", { name: "Delete Organic Chemistry Midterm Revised" })
+			.click();
+		await page
+			.getByRole("button", { name: "Dismiss undo notification" })
+			.click();
+		await expect(page.getByText("ZERO UPCOMING TRAUMA")).toBeVisible();
+		await page.reload();
 		await expect(page.getByText("ZERO UPCOMING TRAUMA")).toBeVisible();
 
 		// Y2K Aero theme preset and custom handle persist across reload.

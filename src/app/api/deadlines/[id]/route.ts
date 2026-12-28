@@ -5,8 +5,9 @@ import {
 	UnauthenticatedError,
 } from "@/lib/auth/session";
 import {
+	CourseNotFoundError,
 	deleteDeadline,
-	updateDeadlineStatus,
+	updateDeadline,
 } from "@/lib/deadlines/repository";
 import {
 	deadlineIdParamSchema,
@@ -82,10 +83,10 @@ export async function PATCH(
 	}
 
 	try {
-		const deadline = await updateDeadlineStatus(
+		const deadline = await updateDeadline(
 			user.id,
 			parsedParams.data.id,
-			parsedBody.data.status,
+			parsedBody.data,
 		);
 
 		if (!deadline) {
@@ -94,6 +95,9 @@ export async function PATCH(
 
 		return jsonNoStore({ deadline });
 	} catch (error) {
+		if (error instanceof CourseNotFoundError) {
+			return jsonNoStore({ error: "Course not found." }, { status: 404 });
+		}
 		return internalErrorResponse("PATCH /api/deadlines/[id]", error, {
 			noStore: true,
 		});

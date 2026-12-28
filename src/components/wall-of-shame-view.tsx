@@ -1,10 +1,11 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type {
 	CourseDTO,
 	DeadlineDTO,
 	DeadlineType,
+	UpdateDeadlineInput,
 } from "@/lib/deadlines/validation";
 import type { MoodLabel } from "@/lib/mood/engine";
 import {
@@ -18,6 +19,13 @@ import type { CreateDeadlinePayload } from "./use-duepod-data";
 
 const DEADLINE_TYPES: DeadlineType[] = ["exam", "lab", "project", "quiz"];
 
+function toLocalDatetimeInput(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "";
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 interface WallOfShameViewProps {
 	items: ShameDeadlineItem[];
 	courses: CourseDTO[];
@@ -30,8 +38,14 @@ interface WallOfShameViewProps {
 	submitting: boolean;
 	busyDeadlineId: string | null;
 	selectedDeadlineId: string | null;
+	editingDeadlineId: string | null;
+	onEditingDeadlineChange: (id: string | null) => void;
 	onSelectDeadline: (id: string) => void;
 	onCreateDeadline: (payload: CreateDeadlinePayload) => Promise<boolean>;
+	onUpdateDeadline: (
+		deadlineId: string,
+		payload: UpdateDeadlineInput,
+	) => Promise<boolean>;
 	onToggleStatus: (deadline: DeadlineDTO) => Promise<boolean>;
 	onDeleteDeadline: (deadlineId: string) => Promise<boolean>;
 	registerItemRef: (id: string, element: HTMLElement | null) => void;
@@ -49,8 +63,11 @@ export function WallOfShameView({
 	submitting,
 	busyDeadlineId,
 	selectedDeadlineId,
+	editingDeadlineId,
+	onEditingDeadlineChange,
 	onSelectDeadline,
 	onCreateDeadline,
+	onUpdateDeadline,
 	onToggleStatus,
 	onDeleteDeadline,
 	registerItemRef,
@@ -62,6 +79,97 @@ export function WallOfShameView({
 	const [dueAtLocal, setDueAtLocal] = useState("");
 	const [weightPct, setWeightPct] = useState("10");
 	const [formError, setFormError] = useState<string | null>(null);
+
+	const [editTitle, setEditTitle] = useState("");
+	const [editCourseId, setEditCourseId] = useState("");
+	const [editType, setEditType] = useState<DeadlineType>("exam");
+	const [editDueLocal, setEditDueLocal] = useState("");
+	const [editWeight, setEditWeight] = useState("10");
+	const [editError, setEditError] = useState<string | null>(null);
+	const initializedEditIdRef = useRef<string | null>(null);
+	const editTitleInputRef = useRef<HTMLInputElement | null>(null);
+
+	useEffect(() => {
+		if (!editingDeadlineId) {
+			initializedEditIdRef.current = null;
+			setEditError(null);
+			return;
+		}
+		const target = items.find((item) => item.id === editingDeadlineId);
+		if (!target) {
+			initializedEditIdRef.current = null;
+			onEditingDeadlineChange(null);
+			return;
+		}
+		if (initializedEditIdRef.current === editingDeadlineId) {
+			return;
+		}
+		initializedEditIdRef.current = editingDeadlineId;
+		setEditTitle(target.title);
+		setEditCourseId(target.courseId);
+		setEditType(target.type);
+		setEditDueLocal(toLocalDatetimeInput(target.dueAt));
+		setEditWeight(String(target.weightPct));
+		setEditError(null);
+		queueMicrotask(() => editTitleInputRef.current?.focus());
+	}, [editingDeadlineId, items, onEditingDeadlineChange]);
+
+	async function handleSaveEdit(
+		event: FormEvent<HTMLFormElement>,
+		deadlineId: string,
+	) {
+		event.preventDefault();
+		if (busyDeadlineId === deadlineId) return;
+		setEditError(null);
+		const trimmedTitle = editTitle.trim();
+		if (!trimmedTitle) {
+			setEditError("Title is required.");
+			return;
+		}
+		const parsedDate = new Date(editDueLocal);
+		if (!editDueLocal || Number.isNaN(parsedDate.getTime())) {
+			setEditError("Please enter a valid due date and time.");
+			return;
+		}
+		if (editWeight.trim() === "") {
+			setEditError("Weight must be between 0 and 100.");
+			return;
+		}
+		const parsedWeight = Number(editWeight);
+		if (
+			!Number.isFinite(parsedWeight) ||
+			parsedWeight < 0 ||
+			parsedWeight > 100
+		) {
+			setEditError("Weight must be between 0 and 100.");
+			return;
+		}
+		const original = items.find((item) => item.id === deadlineId);
+		const payload: UpdateDeadlineInput = {};
+		if (!original || trimmedTitle !== original.title) {
+			payload.title = trimmedTitle;
+		}
+		if (!original || editType !== original.type) {
+			payload.type = editType;
+		}
+		if (!original || parsedWeight !== original.weightPct) {
+			payload.weightPct = parsedWeight;
+		}
+		if (!original || editDueLocal !== toLocalDatetimeInput(original.dueAt)) {
+			payload.dueAt = parsedDate.toISOString();
+		}
+		if (editCourseId && (!original || editCourseId !== original.courseId)) {
+			payload.courseId = editCourseId;
+		}
+		if (Object.keys(payload).length === 0) {
+			onEditingDeadlineChange(null);
+			return;
+		}
+		const ok = await onUpdateDeadline(deadlineId, payload);
+		if (ok && initializedEditIdRef.current === deadlineId) {
+			onEditingDeadlineChange(null);
+		}
+	}
 
 	useEffect(() => {
 		if (courses.length === 0) {
@@ -347,7 +455,7 @@ export function WallOfShameView({
 					</select>
 				</div>
 				<span className="hidden font-mono text-[10px] text-[var(--dp-muted)] md:inline">
-					j/k move &middot; Enter survive
+					j/k move &middot; e edit &middot; Enter survive
 				</span>
 			</div>
 
@@ -356,7 +464,7 @@ export function WallOfShameView({
 				{/* Desktop Column Headers */}
 				<div
 					aria-hidden="true"
-					className="hidden items-center font-mono text-[10px] font-bold uppercase md:grid md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8.5rem_7.5rem]"
+					className="hidden items-center font-mono text-[10px] font-bold uppercase md:grid md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8rem_9.75rem]"
 				>
 					<span className="win-col-hdr px-1.5 py-1 text-center">#</span>
 					<span className="win-col-hdr px-2 py-1">Course</span>
@@ -385,7 +493,145 @@ export function WallOfShameView({
 						{items.map((deadline, index) => {
 							const isBusy = busyDeadlineId === deadline.id;
 							const isSelected = selectedDeadlineId === deadline.id;
+							const isEditing = editingDeadlineId === deadline.id;
 							const trackNum = String(index + 1).padStart(2, "0");
+
+							if (isEditing) {
+								return (
+									<li
+										key={deadline.id}
+										ref={(element) => registerItemRef(deadline.id, element)}
+										className="border-b border-[var(--dp-accent)] bg-[var(--dp-panel)] p-2.5 font-mono text-xs"
+									>
+										<form
+											onSubmit={(event) =>
+												void handleSaveEdit(event, deadline.id)
+											}
+											onKeyDown={(event) => {
+												if (event.key === "Escape" && !isBusy) {
+													event.preventDefault();
+													onEditingDeadlineChange(null);
+												}
+											}}
+											aria-label={`Edit ${deadline.title}`}
+											className="space-y-2"
+										>
+											{editError ? (
+												<p
+													role="alert"
+													className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2 py-1 text-[11px] text-[var(--dp-danger)]"
+												>
+													{editError}
+												</p>
+											) : null}
+											<fieldset disabled={isBusy} className="min-w-0 space-y-2">
+												<div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+													<label className="space-y-0.5">
+														<span className="block text-[9px] uppercase text-[var(--dp-muted)]">
+															Title
+														</span>
+														<input
+															ref={editTitleInputRef}
+															type="text"
+															required
+															maxLength={200}
+															value={editTitle}
+															onChange={(event) =>
+																setEditTitle(event.target.value)
+															}
+															className="duepod-input w-full px-2 py-1 text-xs"
+														/>
+													</label>
+													<label className="space-y-0.5">
+														<span className="block text-[9px] uppercase text-[var(--dp-muted)]">
+															Course
+														</span>
+														<select
+															value={editCourseId}
+															onChange={(event) =>
+																setEditCourseId(event.target.value)
+															}
+															className="duepod-input w-full px-2 py-1 text-xs"
+														>
+															{courses.map((course) => (
+																<option key={course.id} value={course.id}>
+																	{course.code}
+																</option>
+															))}
+														</select>
+													</label>
+												</div>
+												<div className="grid grid-cols-2 gap-2 lg:grid-cols-[7.5rem_5.5rem_minmax(13rem,1fr)_auto] lg:items-end">
+													<label className="space-y-0.5">
+														<span className="block text-[9px] uppercase text-[var(--dp-muted)]">
+															Type
+														</span>
+														<select
+															value={editType}
+															onChange={(event) =>
+																setEditType(event.target.value as DeadlineType)
+															}
+															className="duepod-input w-full px-2 py-1 text-xs uppercase"
+														>
+															{DEADLINE_TYPES.map((itemType) => (
+																<option key={itemType} value={itemType}>
+																	{itemType}
+																</option>
+															))}
+														</select>
+													</label>
+													<label className="space-y-0.5">
+														<span className="block text-[9px] uppercase text-[var(--dp-muted)]">
+															Wt %
+														</span>
+														<input
+															type="number"
+															min={0}
+															max={100}
+															step="any"
+															required
+															value={editWeight}
+															onChange={(event) =>
+																setEditWeight(event.target.value)
+															}
+															className="duepod-input w-full px-2 py-1 text-xs tabular-nums"
+														/>
+													</label>
+													<label className="col-span-2 space-y-0.5 lg:col-span-1">
+														<span className="block text-[9px] uppercase text-[var(--dp-muted)]">
+															Due
+														</span>
+														<input
+															type="datetime-local"
+															required
+															value={editDueLocal}
+															onChange={(event) =>
+																setEditDueLocal(event.target.value)
+															}
+															className="duepod-input w-full px-2 py-1 text-xs"
+														/>
+													</label>
+													<div className="col-span-2 flex items-center justify-end gap-1.5 lg:col-span-1">
+														<button
+															type="button"
+															onClick={() => onEditingDeadlineChange(null)}
+															className="win-btn duepod-focus px-2.5 py-1 text-[10px] font-bold uppercase disabled:opacity-50"
+														>
+															Cancel
+														</button>
+														<button
+															type="submit"
+															className="win-btn-accent duepod-focus px-2.5 py-1 text-[10px] font-bold uppercase disabled:opacity-50"
+														>
+															{isBusy ? "Saving..." : "Save"}
+														</button>
+													</div>
+												</div>
+											</fieldset>
+										</form>
+									</li>
+								);
+							}
 
 							const rowClass = isSelected
 								? "duepod-archive-row-selected"
@@ -400,7 +646,7 @@ export function WallOfShameView({
 									key={deadline.id}
 									ref={(element) => registerItemRef(deadline.id, element)}
 									aria-current={isSelected ? "true" : undefined}
-									className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-[var(--dp-chassis-edge)]/40 p-2 font-mono text-xs transition md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8.5rem_7.5rem] md:gap-0 md:p-0 ${rowClass}`}
+									className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-[var(--dp-chassis-edge)]/40 p-2 font-mono text-xs transition md:grid-cols-[2.2rem_5.5rem_minmax(0,1fr)_4rem_4rem_8rem_9.75rem] md:gap-0 md:p-0 ${rowClass}`}
 								>
 									{/* Track # */}
 									<span className="hidden px-1.5 py-2 text-center text-[10px] font-bold tabular-nums md:block">
@@ -480,6 +726,18 @@ export function WallOfShameView({
 
 									{/* Actions (single DOM copy!) */}
 									<div className="flex shrink-0 items-center justify-center gap-1 self-start md:self-center md:px-1.5 md:py-1">
+										<button
+											type="button"
+											disabled={isBusy}
+											onClick={() => {
+												onSelectDeadline(deadline.id);
+												onEditingDeadlineChange(deadline.id);
+											}}
+											aria-label={`Edit ${deadline.title}`}
+											className="win-btn duepod-focus px-1.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-50"
+										>
+											Edit
+										</button>
 										<button
 											type="button"
 											disabled={isBusy}

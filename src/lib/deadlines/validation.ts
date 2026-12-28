@@ -34,9 +34,39 @@ export const deadlineIdParamSchema = z.object({
 	id: z.uuid("Deadline id must be a valid UUID."),
 });
 
-export const updateDeadlineSchema = z.strictObject({
-	status: deadlineStatusSchema,
-});
+export const updateDeadlineSchema = z
+	.strictObject({
+		title: z
+			.string()
+			.trim()
+			.min(1, "Title is required.")
+			.max(200, "Title must be 200 characters or fewer.")
+			.optional(),
+		type: deadlineTypeSchema.optional(),
+		dueAt: z.iso
+			.datetime({
+				message: "dueAt must be a valid ISO-8601 datetime.",
+			})
+			.optional(),
+		weightPct: z
+			.number()
+			.finite("weightPct must be a finite number.")
+			.min(0, "weightPct must be at least 0.")
+			.max(100, "weightPct must be at most 100.")
+			.optional(),
+		courseId: z.uuid("courseId must be a valid UUID.").optional(),
+		status: deadlineStatusSchema.optional(),
+	})
+	.refine(
+		(value) =>
+			value.title !== undefined ||
+			value.type !== undefined ||
+			value.dueAt !== undefined ||
+			value.weightPct !== undefined ||
+			value.courseId !== undefined ||
+			value.status !== undefined,
+		{ message: "At least one deadline field must be provided." },
+	);
 
 export const batchDeadlineItemSchema = z.strictObject({
 	title: z

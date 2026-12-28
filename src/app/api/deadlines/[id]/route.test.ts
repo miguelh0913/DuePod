@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeadlineDTO } from "@/lib/deadlines/validation";
 
 const mockGetCurrentUser = vi.fn();
-const mockUpdateDeadlineStatus = vi.fn();
+const mockUpdateDeadline = vi.fn();
 const mockDeleteDeadline = vi.fn();
 
 vi.mock("@/lib/auth/session", async () => {
@@ -17,13 +17,19 @@ vi.mock("@/lib/auth/session", async () => {
 	};
 });
 
-vi.mock("@/lib/deadlines/repository", () => ({
-	updateDeadlineStatus: (...args: unknown[]) =>
-		mockUpdateDeadlineStatus(...args),
-	deleteDeadline: (...args: unknown[]) => mockDeleteDeadline(...args),
-}));
+vi.mock("@/lib/deadlines/repository", async () => {
+	const actual = await vi.importActual<
+		typeof import("@/lib/deadlines/repository")
+	>("@/lib/deadlines/repository");
+	return {
+		CourseNotFoundError: actual.CourseNotFoundError,
+		updateDeadline: (...args: unknown[]) => mockUpdateDeadline(...args),
+		deleteDeadline: (...args: unknown[]) => mockDeleteDeadline(...args),
+	};
+});
 
 import { UnauthenticatedError } from "@/lib/auth/session";
+import { CourseNotFoundError } from "@/lib/deadlines/repository";
 import { resetInMemoryRateLimits } from "@/lib/rate-limit";
 import { DELETE, PATCH } from "./route";
 
@@ -74,7 +80,7 @@ describe("/api/deadlines/[id] route handlers", () => {
 
 		expect(response.status).toBe(401);
 		expect(body).toEqual({ error: "Unauthorized." });
-		expect(mockUpdateDeadlineStatus).not.toHaveBeenCalled();
+		expect(mockUpdateDeadline).not.toHaveBeenCalled();
 	});
 
 	it("DELETE returns 401 before validating param UUID", async () => {
@@ -98,7 +104,7 @@ describe("/api/deadlines/[id] route handlers", () => {
 			status: "survived",
 			completedAt: "2026-10-14T18:00:00.000Z",
 		};
-		mockUpdateDeadlineStatus.mockResolvedValue(updated);
+		mockUpdateDeadline.mockResolvedValue(updated);
 
 		const request = new NextRequest(
 			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
@@ -114,15 +120,13 @@ describe("/api/deadlines/[id] route handlers", () => {
 		expect(response.status).toBe(200);
 		expect(body).toEqual({ deadline: updated });
 		expect(body.deadline).not.toHaveProperty("userId");
-		expect(mockUpdateDeadlineStatus).toHaveBeenCalledWith(
-			AUTH_USER.id,
-			DEADLINE_ID,
-			"survived",
-		);
+		expect(mockUpdateDeadline).toHaveBeenCalledWith(AUTH_USER.id, DEADLINE_ID, {
+			status: "survived",
+		});
 	});
 
 	it("PATCH marks a survived deadline upcoming and returns 200", async () => {
-		mockUpdateDeadlineStatus.mockResolvedValue(SAMPLE_DEADLINE);
+		mockUpdateDeadline.mockResolvedValue(SAMPLE_DEADLINE);
 
 		const request = new NextRequest(
 			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
@@ -137,11 +141,58 @@ describe("/api/deadlines/[id] route handlers", () => {
 
 		expect(response.status).toBe(200);
 		expect(body).toEqual({ deadline: SAMPLE_DEADLINE });
-		expect(mockUpdateDeadlineStatus).toHaveBeenCalledWith(
-			AUTH_USER.id,
-			DEADLINE_ID,
-			"upcoming",
+		expect(mockUpdateDeadline).toHaveBeenCalledWith(AUTH_USER.id, DEADLINE_ID, {
+			status: "upcoming",
+		});
+	});
+
+	it("PATCH updates editable deadline fields and returns 200", async () => {
+		const updated: DeadlineDTO = {
+			...SAMPLE_DEADLINE,
+			title: "Updated Midterm",
+			weightPct: 35,
+		};
+		mockUpdateDeadline.mockResolvedValue(updated);
+
+		const request = new NextRequest(
+			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
+			{
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ title: "Updated Midterm", weightPct: 35 }),
+			},
 		);
+		const response = await PATCH(request, makeContext(DEADLINE_ID));
+		const body = await response.json();
+
+		expect(response.status).toBe(200);
+		expect(body).toEqual({ deadline: updated });
+		expect(mockUpdateDeadline).toHaveBeenCalledWith(AUTH_USER.id, DEADLINE_ID, {
+			title: "Updated Midterm",
+			weightPct: 35,
+		});
+	});
+
+	it("PATCH returns 404 when courseId does not belong to user", async () => {
+		mockUpdateDeadline.mockRejectedValue(
+			new CourseNotFoundError("44444444-4444-4444-8444-444444444444"),
+		);
+
+		const request = new NextRequest(
+			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
+			{
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					courseId: "44444444-4444-4444-8444-444444444444",
+				}),
+			},
+		);
+		const response = await PATCH(request, makeContext(DEADLINE_ID));
+		const body = await response.json();
+
+		expect(response.status).toBe(404);
+		expect(body).toEqual({ error: "Course not found." });
 	});
 
 	it("PATCH returns 400 on invalid UUID without calling repository", async () => {
@@ -156,7 +207,7 @@ describe("/api/deadlines/[id] route handlers", () => {
 		const response = await PATCH(request, makeContext("not-a-uuid"));
 
 		expect(response.status).toBe(400);
-		expect(mockUpdateDeadlineStatus).not.toHaveBeenCalled();
+		expect(mockUpdateDeadline).not.toHaveBeenCalled();
 	});
 
 	it("PATCH returns 400 on invalid JSON body without calling repository", async () => {
@@ -171,15 +222,19 @@ describe("/api/deadlines/[id] route handlers", () => {
 		const response = await PATCH(request, makeContext(DEADLINE_ID));
 
 		expect(response.status).toBe(400);
-		expect(mockUpdateDeadlineStatus).not.toHaveBeenCalled();
+		expect(mockUpdateDeadline).not.toHaveBeenCalled();
 	});
 
 	it("PATCH returns 400 on invalid status, empty body, or unknown fields", async () => {
 		const payloads = [
 			{},
 			{ status: "archived" },
-			{ status: "survived", title: "Nope" },
+			{ status: "survived", extra: "Nope" },
 			{ status: "survived", userId: AUTH_USER.id },
+			{ title: "   " },
+			{ weightPct: 120 },
+			{ dueAt: "not-a-date" },
+			{ courseId: "not-a-uuid" },
 		];
 
 		for (const payload of payloads) {
@@ -195,11 +250,11 @@ describe("/api/deadlines/[id] route handlers", () => {
 			expect(response.status).toBe(400);
 		}
 
-		expect(mockUpdateDeadlineStatus).not.toHaveBeenCalled();
+		expect(mockUpdateDeadline).not.toHaveBeenCalled();
 	});
 
 	it("PATCH returns 404 when deadline is missing or owned by another user", async () => {
-		mockUpdateDeadlineStatus.mockResolvedValue(null);
+		mockUpdateDeadline.mockResolvedValue(null);
 
 		const request = new NextRequest(
 			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
@@ -212,18 +267,14 @@ describe("/api/deadlines/[id] route handlers", () => {
 		const response = await PATCH(request, makeContext(DEADLINE_ID));
 
 		expect(response.status).toBe(404);
-		expect(mockUpdateDeadlineStatus).toHaveBeenCalledWith(
-			AUTH_USER.id,
-			DEADLINE_ID,
-			"survived",
-		);
+		expect(mockUpdateDeadline).toHaveBeenCalledWith(AUTH_USER.id, DEADLINE_ID, {
+			status: "survived",
+		});
 	});
 
 	it("PATCH returns generic 500 JSON on unexpected DB error", async () => {
 		const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		mockUpdateDeadlineStatus.mockRejectedValue(
-			new Error("PG fatal: disk full"),
-		);
+		mockUpdateDeadline.mockRejectedValue(new Error("PG fatal: disk full"));
 
 		const request = new NextRequest(
 			`http://localhost:3000/api/deadlines/${DEADLINE_ID}`,
