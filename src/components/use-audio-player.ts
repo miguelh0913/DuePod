@@ -250,6 +250,104 @@ export function useAudioPlayer({ onUnauthenticated }: UseAudioPlayerOptions) {
 		setCurrentTime(0);
 	}, [loop, stepTrack, tracks.length]);
 
+	// Wire lock-screen & headphone controls on mobile/desktop PWAs via MediaSession API.
+	useEffect(() => {
+		if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+			return;
+		}
+		const session = navigator.mediaSession;
+		if (!currentTrack) {
+			session.metadata = null;
+			session.playbackState = "none";
+			return;
+		}
+		if (typeof MediaMetadata !== "undefined") {
+			session.metadata = new MediaMetadata({
+				title: currentTrack.title,
+				artist: currentTrack.artist ?? "DuePod Jukebox",
+				album: "DuePod",
+				artwork: [
+					{ src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+					{ src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+				],
+			});
+		}
+		session.playbackState = isPlaying ? "playing" : "paused";
+	}, [currentTrack, isPlaying]);
+
+	useEffect(() => {
+		if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+			return;
+		}
+		const session = navigator.mediaSession;
+		const safeSetHandler = (
+			action: MediaSessionAction,
+			handler: MediaSessionActionHandler | null,
+		) => {
+			try {
+				session.setActionHandler(action, handler);
+			} catch {
+				// Ignore unsupported actions in older browsers.
+			}
+		};
+
+		safeSetHandler("play", () => {
+			void togglePlayPause();
+		});
+		safeSetHandler("pause", () => {
+			const el = audioRef.current;
+			if (el && !el.paused) {
+				el.pause();
+				setIsPlaying(false);
+			}
+		});
+		safeSetHandler("stop", () => {
+			stopPlayback();
+		});
+		safeSetHandler("previoustrack", () => {
+			void stepTrack(-1);
+		});
+		safeSetHandler("nexttrack", () => {
+			void stepTrack(1);
+		});
+		safeSetHandler("seekto", (details) => {
+			if (typeof details.seekTime === "number") {
+				seekTo(details.seekTime);
+			}
+		});
+
+		return () => {
+			safeSetHandler("play", null);
+			safeSetHandler("pause", null);
+			safeSetHandler("stop", null);
+			safeSetHandler("previoustrack", null);
+			safeSetHandler("nexttrack", null);
+			safeSetHandler("seekto", null);
+		};
+	}, [seekTo, stepTrack, stopPlayback, togglePlayPause]);
+
+	useEffect(() => {
+		if (
+			typeof navigator === "undefined" ||
+			!("mediaSession" in navigator) ||
+			typeof navigator.mediaSession.setPositionState !== "function"
+		) {
+			return;
+		}
+		if (!currentTrack || !Number.isFinite(duration) || duration <= 0) {
+			return;
+		}
+		try {
+			navigator.mediaSession.setPositionState({
+				duration,
+				playbackRate: 1,
+				position: Math.max(0, Math.min(currentTime, duration)),
+			});
+		} catch {
+			// Ignore transient position state errors while loading metadata.
+		}
+	}, [currentTime, currentTrack, duration]);
+
 	const uploadTrack = useCallback(
 		async ({ file, title, artist }: UploadTrackInput): Promise<boolean> => {
 			setTrackError(null);

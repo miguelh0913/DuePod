@@ -264,7 +264,7 @@ export function DeadlineTracker({
 	const activeMeta = VIEW_META[data.activeView];
 
 	return (
-		<div className="mx-auto flex h-dvh w-full max-w-6xl flex-col overflow-hidden p-1.5 sm:p-2 md:h-auto md:min-h-dvh md:overflow-visible md:p-5">
+		<div className="duepod-safe-shell mx-auto flex h-dvh w-full max-w-6xl flex-col overflow-hidden md:h-auto md:min-h-dvh md:overflow-visible">
 			{/* Single persistent audio element across all views */}
 			{/* biome-ignore lint/a11y/useMediaCaption: User-uploaded personal MP3 audio tracks do not carry caption files. */}
 			<audio

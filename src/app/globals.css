@@ -698,6 +698,27 @@ body {
 	background: linear-gradient(135deg, #0f2942 0%, #6d28d9 100%);
 }
 
+/* PWA standalone safe-area padding for notched phones & edge-to-edge Android */
+.duepod-safe-shell {
+	padding-top: max(0.375rem, env(safe-area-inset-top));
+	padding-right: max(0.375rem, env(safe-area-inset-right));
+	padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+	padding-left: max(0.375rem, env(safe-area-inset-left));
+}
+
+.duepod-safe-auth {
+	padding-top: max(1rem, env(safe-area-inset-top));
+	padding-right: max(1rem, env(safe-area-inset-right));
+	padding-bottom: max(1rem, env(safe-area-inset-bottom));
+	padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 768px) {
+	.duepod-safe-shell {
+		padding: 1.25rem;
+	}
+}
+
 /* Frosted Aero text input */
 .duepod-input {
 	background: var(--dp-panel);

@@ -3,7 +3,7 @@
 **Your semester, tracked like it's 2008.**
 
 **Live app:** [https://duepod.fyi](https://duepod.fyi)  
-**Mobile apps:** Coming soon to **Google Play** and the **App Store**
+**Mobile:** Installable PWA (Add to Home Screen on iOS & Android); Android Play Store wrapper planned later
 
 DuePod is a student deadline tracker, syllabus-to-calendar parser, and personal MP3 study jukebox wrapped in a **MySpace × WinRAR** hybrid UI—beveled desktop window chrome, archive-style file tables, an `ONLINE NOW` profile card with a mood status emoji, a persistent mini audio deck, a dynamic stress meter that escalates from _Chill_ to _Full Panic!!_, and a working click wheel on mobile.
 
@@ -22,7 +22,7 @@ DuePod is a student deadline tracker, syllabus-to-calendar parser, and personal 
 
 ## Coming Soon
 
-- **Mobile Apps** – Native apps coming soon to **Google Play** and the **App Store**.
+- **Android Play Store Wrapper** – Optional TWA/Capacitor packaging of the PWA for Android.
 - **Study Buddies** – `.edu` friend lists (Top 8 style) and shared study rooms.
 - **Two-Way Calendar Sync** – Google and Apple Calendar sync (in addition to `.ics` export).
 

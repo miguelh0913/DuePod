@@ -213,7 +213,7 @@ export function AppShell() {
 			className="duepod-surface flex-1 min-h-dvh flex flex-col"
 		>
 			{checkingSession ? (
-				<main className="flex-1 min-h-dvh flex items-center justify-center p-4">
+				<main className="duepod-safe-auth flex-1 min-h-dvh flex items-center justify-center">
 					<div className="win-window w-full max-w-sm">
 						<div className="win-titlebar flex items-center gap-2 px-2 py-1 font-mono text-[11px] font-bold">
 							<ArchiveBooksIcon className="h-3.5 w-3.5" />
@@ -235,7 +235,7 @@ export function AppShell() {
 					</div>
 				</main>
 			) : !user ? (
-				<main className="flex-1 min-h-dvh flex flex-col items-center justify-center p-4">
+				<main className="duepod-safe-auth flex-1 min-h-dvh flex flex-col items-center justify-center">
 					{authError ? (
 						<p
 							role="alert"
