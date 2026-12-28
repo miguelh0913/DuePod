@@ -19,6 +19,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ## Guardrails
 
 - After every code change, run `pnpm check` (`typecheck`, `lint`, and `test`) and ensure it passes before reporting completion.
+- Green CI does not mean code is ready to merge. Never grade your own work—before finishing, committing, pushing, or merging any non-trivial change, follow `.agents/skills/independent-code-review/SKILL.md` to run an unbiased review in a **fresh** read-only subagent that has never seen this conversation's reasoning.
+- Whenever adding, moving, renaming, or removing any UI feature, region, control, view, API route, DB table, or PWA asset, update `.agents/skills/duepod-feature-map/SKILL.md` in the same change.
 
 ## Security Invariants
 
