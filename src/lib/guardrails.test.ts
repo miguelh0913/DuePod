@@ -482,4 +482,18 @@ describe("repository guardrails (automated regression checks)", () => {
 		}
 		expect(violations).toEqual([]);
 	});
+
+	it("keeps the removed stacked-books ArchiveBooksIcon out of src/", () => {
+		const srcFiles = walkFiles(
+			"src",
+			(f) =>
+				(f.endsWith(".ts") || f.endsWith(".tsx")) &&
+				!f.endsWith(".test.ts") &&
+				!f.endsWith(".test.tsx"),
+		);
+		const hits = srcFiles.filter((file) =>
+			readText(file).includes("ArchiveBooksIcon"),
+		);
+		expect(hits).toEqual([]);
+	});
 });

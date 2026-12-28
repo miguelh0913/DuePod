@@ -18,11 +18,11 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ [TITLE BAR]  📚 DuePod v1.1 — [archive_name.rar]            [?] [_] [□] [×] │
+│ [TITLE BAR]  [Pod] DuePod v1.1 — [archive_name.rar]         [?] [_] [□] [×] │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ [MENU BAR]   File  View  Music  Export  Help      C:\Users\{handle}\DuePod\│
 ├────────────────────────────────────────────────────────────────────────────┤
-│ [TOOLBAR]    [Shame] [Fame] [Classes] [PDF] [MP3] [.ICS]  [DIR: /view/...] │
+│ [TOOLBAR]    [Shame] [Fame] [Class] [PDF] [MP3] [.ICS]    [DIR: /view/...] │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ [HELP BANNER - collapsible, toggled by "?" or "Help"]                      │
 ├─────────────────────────┬──────────────────────────────────────────────────┤
@@ -49,7 +49,8 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 │ │  Vol slider    SHF  │ │                                                  │
 │ ├─────────────────────┤ │                                                  │
 │ │ SKIN PRESET         │ │                                                  │
-│ │ [Aero][Lime][Mag][Dk│ │                                                  │
+│ │ [AERO][MINT][ROSE]  │ │                                                  │
+│ │ [NIGHT][MORE] (5col)│ │                                                  │
 │ │ [Export .ics][SignO]│ │                                                  │
 │ └─────────────────────┘ │                                                  │
 ├─────────────────────────┴──────────────────────────────────────────────────┤
@@ -63,11 +64,11 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 
 ```text
 ┌────────────────────────────────────────────────────────┐
-│ [TITLE BAR]  📚 DuePod v1.1 — [archive.rar]   [?] [×]  │
+│ [TITLE BAR]  [Pod] DuePod v1.1 — [archive.rar][?] [×]  │
 ├────────────────────────────────────────────────────────┤
-│ [TOP HEADER]  ● handle [😀]   [4 swatches] [.ICS][Out] │
+│ [TOP HEADER]  ● handle [😀] [4+More swatches][.ICS][Out]│
 │               (inline handle edit form appears here)   │
-│               [Shame][Fame][Classes][PDF][MP3] (5-col) │
+│               [Shame][Fame][Class][PDF][MP3] (5-col)   │
 ├────────────────────────────────────────────────────────┤
 │ [LCD SCREEN]  Scrollable <main class="duepod-lcd">     │
 │               Active view (same 5 views as desktop)    │
@@ -88,7 +89,7 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 
 | Informal phrasing | Actual UI element | File | Notes |
 | :--- | :--- | :--- | :--- |
-| "upper left thingy" / "window title" / "app title" | **WinRAR Title Bar** (`DuePod v1.1 — [archive.rar]`) | `src/components/deadline-tracker.tsx` (`win-titlebar`) | Shows `ArchiveBooksIcon` + current view's `archiveName`. |
+| "upper left thingy" / "window title" / "app title" | **Title Bar** (`DuePod v1.1 — [archive.rar]`) | `src/components/deadline-tracker.tsx` (`win-titlebar`) | Shows `DuePodLogoIcon` (IP-safe mini MP3 player pod) + current view's `archiveName`. |
 | "upper left card" / "profile box" / "online now box" | **MySpace Profile Box** (`★ Profile ★`, `Online Now`, handle, email, mood, stress bar) | `src/components/deadline-tracker.tsx` (`section[aria-label="Profile"]`) | Contains `MoodEmojiPicker`, inline handle editor, and sidebar stress `<progress>`. |
 | "little emoji button next to my name" | **MoodEmojiPicker** | `src/components/mood-emoji-picker.tsx` | Allowlisted emojis defined in `src/lib/mood/emojis.ts`. Saves via `PATCH /api/profile/mood`. |
 | "little green dot" | **Online Indicator** (`duepod-online-dot`) | `src/app/globals.css`, `src/components/deadline-tracker.tsx` | Cosmetic presence pip on profile card, mobile header, and status bar. |
@@ -100,12 +101,12 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 | "left nav" / "folder list" / "archives list" | **Archive Folder Navigation** (`★ Archives`) | `src/components/deadline-tracker.tsx` (`nav[aria-label="DuePod views"]`) | Lists all 5 views with live count pills (hidden on `syllabus`). |
 | "mini player" / "sidebar music box" / "audio deck" | **SidebarAudioDeck** | `src/components/audio-deck.tsx` | Persistent LCD track readout, equalizer bars, seek bar, transport (`|◀`, `▶/❚❚`, `■`, `▶|`, `RPT`), volume, `SHF`. |
 | "mobile player bar" / "bar above the wheel" | **MobileNowPlayingBar** | `src/components/audio-deck.tsx` | Compact docked bar with play/pause, track title/time (opens Jukebox), and next button. |
-| "theme buttons" / "skin swatches" / "color squares" | **Skin Preset Switcher** (`aero-glass`, `neon-lime`, `hot-magenta`, `emo-dark`) | `src/components/deadline-tracker.tsx`, `src/lib/theme/presets.ts`, `src/app/globals.css` | Saves via `PATCH /api/profile/theme`. Sets `data-theme` on root in `app-shell.tsx`. |
+| "theme buttons" / "skin swatches" / "color squares" / "more skins" | **Skin Preset Switcher & SkinLibraryModal** (4 quick-picks + `More` → 12-theme grid) | `src/components/deadline-tracker.tsx`, `src/components/skin-library-modal.tsx`, `src/lib/theme/presets.ts`, `src/app/globals.css` | Frutiger Aero, Metalheart chrome, and Glass & Prism skins saved via `PATCH /api/profile/theme`. Sets `data-theme` on root in `app-shell.tsx`. |
 | "bottom bar" / "footer strip" | **Desktop WinRAR Status Bar** | `src/components/deadline-tracker.tsx` (`<footer>`) | Sunken panes: upcoming count, survived count, Mood %, playing track, `ONLINE`. |
 | "round wheel" / "iPod wheel" / "click wheel" | **ClickWheel** | `src/components/click-wheel.tsx` | Mobile-only rotary scrub (`computeWheelStep`), `MENU`, `◀◀`, `▶▶`, center `OK`, bottom `FAME`/`SHAME` toggle. |
 | "login screen" / "email OTP box" | **AuthPanel** | `src/components/auth-panel.tsx` | 2-step `.edu` email → 6-digit OTP verification (`POST /api/auth/request` & `/verify`). |
 | "loading screen" | **AppShell Loading Window** | `src/components/app-shell.tsx` | Shown while `GET /api/auth/me` checks session. |
-| "retro icons" / "folder/disc/floppy icons" | **Pixel/Retro SVG Icons** | `src/components/retro-icons.tsx` | Shared icon set used across chrome, nav, and views. |
+| "retro icons" / "folder/disc/floppy icons" / "logo icon" | **DuePodLogoIcon & Retro SVG Icons** | `src/components/retro-icons.tsx` | Original mini MP3 player pod logo + shared icon set used across chrome, nav, and views. |
 
 ---
 
@@ -115,7 +116,7 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 | :--- | :--- | :--- | :--- | :--- |
 | `shame` | Wall of Shame / `Shame` | `upcoming_trauma.rar` | `src/components/wall-of-shame-view.tsx` | `use-duepod-data.ts` → `GET/POST /api/deadlines`, `PATCH/DELETE /api/deadlines/[id]` |
 | `fame` | Hall of Fame / `Fame` | `survived_trophies.rar` | `src/components/hall-of-fame-view.tsx` | `use-duepod-data.ts` → `PATCH/DELETE /api/deadlines/[id]` |
-| `courses` | Courses / `Classes` | `courses_dir` | `src/components/courses-panel.tsx` | `use-duepod-data.ts` → `GET/POST /api/courses`, `PATCH/DELETE /api/courses/[id]` |
+| `courses` | Courses / `Class` | `courses_dir` | `src/components/courses-panel.tsx` | `use-duepod-data.ts` → `GET/POST /api/courses`, `PATCH/DELETE /api/courses/[id]` |
 | `syllabus` | Syllabus PDF / `PDF` | `import_syllabus.pdf` | `src/components/syllabus-uploader.tsx` | `POST /api/syllabi/presign`, `POST /api/syllabi/[jobId]/parse`, `GET /api/syllabi/[jobId]`, `POST /api/deadlines/batch` |
 | `jukebox` | Jukebox / `MP3` | `my_playlist.m3u` | `src/components/jukebox-view.tsx` | `use-audio-player.ts` → `GET /api/tracks`, `POST /api/tracks/presign`, `POST /api/tracks/[trackId]/complete`, `GET /api/tracks/[trackId]/stream`, `PATCH/DELETE /api/tracks/[trackId]` |
 

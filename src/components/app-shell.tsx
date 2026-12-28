@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
 import {
 	DEFAULT_THEME_CONFIG,
@@ -9,7 +9,7 @@ import {
 } from "@/lib/theme/presets";
 import { AuthPanel } from "./auth-panel";
 import { DeadlineTracker } from "./deadline-tracker";
-import { ArchiveBooksIcon } from "./retro-icons";
+import { DuePodLogoIcon } from "./retro-icons";
 
 export function AppShell() {
 	const [user, setUser] = useState<AuthUserDTO | null>(null);
@@ -17,6 +17,7 @@ export function AppShell() {
 		useState<ThemeConfig>(DEFAULT_THEME_CONFIG);
 	const [savingTheme, setSavingTheme] = useState(false);
 	const [themeError, setThemeError] = useState<string | null>(null);
+	const themeRequestSeqRef = useRef(0);
 	const [savingHandle, setSavingHandle] = useState(false);
 	const [handleError, setHandleError] = useState<string | null>(null);
 	const [savingMood, setSavingMood] = useState(false);
@@ -57,6 +58,8 @@ export function AppShell() {
 	}, [checkSession]);
 
 	const handleUnauthenticated = useCallback(() => {
+		themeRequestSeqRef.current += 1;
+		setSavingTheme(false);
 		setUser(null);
 		setThemeError(null);
 		setHandleError(null);
@@ -69,12 +72,16 @@ export function AppShell() {
 		try {
 			const response = await fetch("/api/auth/logout", { method: "POST" });
 			if (response.status === 401) {
+				themeRequestSeqRef.current += 1;
+				setSavingTheme(false);
 				setUser(null);
 				return;
 			}
 			if (!response.ok) {
 				throw new Error("Failed to sign out.");
 			}
+			themeRequestSeqRef.current += 1;
+			setSavingTheme(false);
 			setUser(null);
 		} catch (err) {
 			setAuthError(err instanceof Error ? err.message : "Failed to sign out.");
@@ -167,7 +174,8 @@ export function AppShell() {
 
 	const handleThemeChange = useCallback(
 		async (next: ThemeConfig) => {
-			const previous = themeConfig;
+			const seq = ++themeRequestSeqRef.current;
+			const previous = resolveThemeConfig(user?.themeConfig);
 			setThemeError(null);
 			setThemeConfig(next);
 			setSavingTheme(true);
@@ -179,14 +187,17 @@ export function AppShell() {
 						preset: next.preset,
 					}),
 				});
+				if (seq !== themeRequestSeqRef.current) return;
 				if (response.status === 401) {
-					setUser(null);
+					setThemeConfig(previous);
+					handleUnauthenticated();
 					return;
 				}
 				const data = (await response.json()) as {
 					themeConfig?: ThemeConfig;
 					error?: string;
 				};
+				if (seq !== themeRequestSeqRef.current) return;
 				if (!response.ok || !data.themeConfig) {
 					throw new Error(data.error ?? "Failed to save theme.");
 				}
@@ -196,15 +207,18 @@ export function AppShell() {
 					current ? { ...current, themeConfig: saved } : current,
 				);
 			} catch (err) {
+				if (seq !== themeRequestSeqRef.current) return;
 				setThemeConfig(previous);
 				setThemeError(
 					err instanceof Error ? err.message : "Failed to save theme.",
 				);
 			} finally {
-				setSavingTheme(false);
+				if (seq === themeRequestSeqRef.current) {
+					setSavingTheme(false);
+				}
 			}
 		},
-		[themeConfig],
+		[user?.themeConfig, handleUnauthenticated],
 	);
 
 	return (
@@ -216,7 +230,7 @@ export function AppShell() {
 				<main className="duepod-safe-auth flex-1 min-h-dvh flex items-center justify-center">
 					<div className="win-window w-full max-w-sm">
 						<div className="win-titlebar flex items-center gap-2 px-2 py-1 font-mono text-[11px] font-bold">
-							<ArchiveBooksIcon className="h-3.5 w-3.5" />
+							<DuePodLogoIcon className="h-3.5 w-3.5" />
 							<span>DuePod.exe — Loading</span>
 						</div>
 						<div className="p-3">
@@ -246,6 +260,8 @@ export function AppShell() {
 					) : null}
 					<AuthPanel
 						onAuthenticated={(authenticatedUser) => {
+							themeRequestSeqRef.current += 1;
+							setSavingTheme(false);
 							setAuthError(null);
 							setThemeError(null);
 							setHandleError(null);

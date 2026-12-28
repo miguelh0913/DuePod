@@ -10,7 +10,11 @@ import {
 } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
 import { getMoodEmojiMeta } from "@/lib/mood/emojis";
-import { THEME_PRESETS, type ThemeConfig } from "@/lib/theme/presets";
+import {
+	QUICK_PICK_THEME_PRESETS,
+	THEME_PRESETS,
+	type ThemeConfig,
+} from "@/lib/theme/presets";
 import { type DuePodView, nextView, wrapIndex } from "@/lib/ui/duepod-view";
 import { MobileNowPlayingBar, SidebarAudioDeck } from "./audio-deck";
 import { ClickWheel } from "./click-wheel";
@@ -20,13 +24,14 @@ import { JukeboxView } from "./jukebox-view";
 import { MoodEmojiPicker } from "./mood-emoji-picker";
 import {
 	AlertIcon,
-	ArchiveBooksIcon,
 	DiscIcon,
+	DuePodLogoIcon,
 	FloppyIcon,
 	FolderIcon,
 	PdfDocIcon,
 	TrophyIcon,
 } from "./retro-icons";
+import { SkinLibraryModal } from "./skin-library-modal";
 import { SyllabusUploader } from "./syllabus-uploader";
 import { useAudioPlayer } from "./use-audio-player";
 import { useDuePodData } from "./use-duepod-data";
@@ -128,6 +133,13 @@ export function DeadlineTracker({
 	const [editingHandle, setEditingHandle] = useState(false);
 	const [handleDraft, setHandleDraft] = useState(user.username);
 	const [showHelp, setShowHelp] = useState(false);
+	const [showSkinLibrary, setShowSkinLibrary] = useState(false);
+	const isLibraryThemeActive = !QUICK_PICK_THEME_PRESETS.some(
+		(preset) => preset.id === themeConfig.preset,
+	);
+	const activeThemeMeta = THEME_PRESETS.find(
+		(preset) => preset.id === themeConfig.preset,
+	);
 	const moodMeta = getMoodEmojiMeta(user.moodEmoji);
 
 	const openHandleEditor = useCallback(() => {
@@ -211,6 +223,7 @@ export function DeadlineTracker({
 	useEffect(() => {
 		function handleKeyDown(event: KeyboardEvent) {
 			if (
+				showSkinLibrary ||
 				event.metaKey ||
 				event.ctrlKey ||
 				event.altKey ||
@@ -234,7 +247,7 @@ export function DeadlineTracker({
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [data.activeView, handleSelectAction, stepSelection]);
+	}, [data.activeView, handleSelectAction, showSkinLibrary, stepSelection]);
 
 	const selectedItem = data.activeList.find(
 		(item) => item.id === data.selectedDeadlineId,
@@ -293,11 +306,14 @@ export function DeadlineTracker({
 			<h1 className="sr-only">DuePod</h1>
 
 			{/* Main WinRAR Application Window */}
-			<div className="win-window flex min-h-0 flex-1 flex-col">
+			<div
+				className="win-window flex min-h-0 flex-1 flex-col"
+				inert={showSkinLibrary || undefined}
+			>
 				{/* Title Bar */}
 				<div className="win-titlebar flex shrink-0 items-center justify-between gap-2 px-2 py-1">
 					<div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-bold">
-						<ArchiveBooksIcon className="h-3.5 w-3.5 shrink-0" />
+						<DuePodLogoIcon className="h-3.5 w-3.5 shrink-0" />
 						<span className="truncate">
 							DuePod v1.1 — [{activeMeta.archiveName}]
 						</span>
@@ -459,7 +475,7 @@ export function DeadlineTracker({
 
 								<div className="flex items-start gap-2">
 									<div className="win-sunken flex h-12 w-12 shrink-0 items-center justify-center bg-[var(--dp-lcd-bg)]">
-										<ArchiveBooksIcon className="h-7 w-7" />
+										<DuePodLogoIcon className="h-7 w-7" />
 									</div>
 									<div className="min-w-0 flex-1">
 										{editingHandle ? (
@@ -609,7 +625,7 @@ export function DeadlineTracker({
 												<span
 													className={`rounded-full px-1.5 py-0.5 text-[9px] tabular-nums ${
 														active
-															? "bg-white/25 text-[var(--dp-sel-ink)]"
+															? "bg-black/25 text-[var(--dp-sel-ink)]"
 															: "bg-[var(--dp-accent-soft)] text-[var(--dp-accent)]"
 													}`}
 												>
@@ -630,11 +646,18 @@ export function DeadlineTracker({
 
 						{/* Skin Presets + Export + Logout */}
 						<div className="win-raised p-2 space-y-1.5">
-							<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-muted)]">
-								Skin Preset
-							</p>
-							<div className="grid grid-cols-4 gap-1">
-								{THEME_PRESETS.map((preset) => {
+							<div className="flex items-center justify-between gap-1">
+								<p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--dp-muted)]">
+									Skin Preset
+								</p>
+								{isLibraryThemeActive && activeThemeMeta ? (
+									<span className="truncate font-mono text-[9px] font-bold text-[var(--dp-accent)]">
+										{activeThemeMeta.label}
+									</span>
+								) : null}
+							</div>
+							<div className="grid grid-cols-5 gap-1">
+								{QUICK_PICK_THEME_PRESETS.map((preset) => {
 									const isActive = themeConfig.preset === preset.id;
 									return (
 										<button
@@ -643,12 +666,13 @@ export function DeadlineTracker({
 											disabled={savingTheme}
 											aria-pressed={isActive}
 											aria-label={`Use ${preset.label} theme`}
-											onClick={() =>
+											onClick={() => {
+												if (isActive) return;
 												void onThemeChange({
 													preset: preset.id,
-												})
-											}
-											className="win-btn duepod-focus flex flex-col items-center gap-1 px-1 py-1 font-mono text-[9px] font-bold uppercase disabled:opacity-50"
+												});
+											}}
+											className="win-btn duepod-focus flex flex-col items-center gap-1 px-0.5 py-1 font-mono text-[8px] font-bold uppercase disabled:opacity-50"
 										>
 											<span
 												aria-hidden="true"
@@ -659,8 +683,26 @@ export function DeadlineTracker({
 										</button>
 									);
 								})}
+								<button
+									type="button"
+									aria-haspopup="dialog"
+									aria-expanded={showSkinLibrary}
+									aria-label="Open more skins library"
+									data-active={isLibraryThemeActive || undefined}
+									onClick={() => setShowSkinLibrary(true)}
+									className="win-btn duepod-focus flex flex-col items-center gap-1 px-0.5 py-1 font-mono text-[8px] font-bold uppercase"
+								>
+									<span
+										aria-hidden="true"
+										data-swatch={
+											isLibraryThemeActive ? themeConfig.preset : "metalheart"
+										}
+										className="duepod-swatch h-2.5 w-full rounded-[3px] border border-white/70"
+									/>
+									<span>MORE</span>
+								</button>
 							</div>
-							{themeError ? (
+							{themeError && !showSkinLibrary ? (
 								<p
 									role="alert"
 									className="font-mono text-[10px] text-[var(--dp-danger)]"
@@ -722,18 +764,19 @@ export function DeadlineTracker({
 
 							<div className="flex shrink-0 items-center gap-1">
 								<div className="flex items-center gap-0.5">
-									{THEME_PRESETS.map((preset) => (
+									{QUICK_PICK_THEME_PRESETS.map((preset) => (
 										<button
 											key={preset.id}
 											type="button"
 											disabled={savingTheme}
 											aria-pressed={themeConfig.preset === preset.id}
 											aria-label={`Switch to ${preset.label} theme`}
-											onClick={() =>
+											onClick={() => {
+												if (themeConfig.preset === preset.id) return;
 												void onThemeChange({
 													preset: preset.id,
-												})
-											}
+												});
+											}}
 											className={`duepod-focus h-5 w-5 rounded-[4px] border p-0.5 ${
 												themeConfig.preset === preset.id
 													? "border-[var(--dp-accent)] ring-1 ring-[var(--dp-accent)]"
@@ -747,6 +790,17 @@ export function DeadlineTracker({
 											/>
 										</button>
 									))}
+									<button
+										type="button"
+										aria-haspopup="dialog"
+										aria-expanded={showSkinLibrary}
+										aria-label="Open more skins library"
+										data-active={isLibraryThemeActive || undefined}
+										onClick={() => setShowSkinLibrary(true)}
+										className="win-btn duepod-focus h-6 px-1.5 font-mono text-[8px] font-bold uppercase"
+									>
+										More
+									</button>
 								</div>
 								<a
 									href="/api/calendar/export.ics"
@@ -841,7 +895,7 @@ export function DeadlineTracker({
 									{authError}
 								</p>
 							) : null}
-							{themeError ? (
+							{themeError && !showSkinLibrary ? (
 								<p
 									role="alert"
 									className="border border-[var(--dp-danger)] bg-[var(--dp-danger-soft)] px-2.5 py-1.5 font-mono text-xs text-[var(--dp-danger)] md:hidden"
@@ -972,6 +1026,15 @@ export function DeadlineTracker({
 					</span>
 				</footer>
 			</div>
+
+			<SkinLibraryModal
+				open={showSkinLibrary}
+				activePreset={themeConfig.preset}
+				saving={savingTheme}
+				error={themeError}
+				onSelect={onThemeChange}
+				onClose={() => setShowSkinLibrary(false)}
+			/>
 		</div>
 	);
 }

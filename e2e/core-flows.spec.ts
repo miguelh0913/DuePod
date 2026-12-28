@@ -122,7 +122,7 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 			desktopSidebar.getByText(customHandle, { exact: true }),
 		).toBeVisible();
 
-		await page.getByRole("button", { name: "Use Neon Lime theme" }).click();
+		await page.getByRole("button", { name: "Use Meadow Mint theme" }).click();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
 
 		await page.reload();
@@ -130,5 +130,26 @@ test.describe("Core flows: courses, deadlines, mood engine, views & themes", () 
 			desktopSidebar.getByText(customHandle, { exact: true }),
 		).toBeVisible();
 		await expect(page.locator("[data-theme='neon-lime']")).toBeVisible();
+
+		const moreBtn = desktopSidebar.getByRole("button", {
+			name: "Open more skins library",
+		});
+		await moreBtn.click();
+		const skinDialog = page.getByRole("dialog", { name: /Skin Library/ });
+		await expect(skinDialog).toBeVisible();
+		await skinDialog
+			.getByRole("button", { name: /^Apply Metalheart skin/ })
+			.click();
+		await expect(page.locator("[data-theme='metalheart']")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(skinDialog).toBeHidden();
+		await expect(moreBtn).toBeFocused();
+		await expect(moreBtn).toHaveAttribute("data-active", "true");
+
+		await page.reload();
+		await expect(page.locator("[data-theme='metalheart']")).toBeVisible();
+		await expect(
+			desktopSidebar.getByRole("button", { name: "Open more skins library" }),
+		).toHaveAttribute("data-active", "true");
 	});
 });

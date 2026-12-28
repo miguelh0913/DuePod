@@ -1,23 +1,56 @@
 "use client";
 
+import { useId } from "react";
+
 interface IconProps {
 	className?: string;
 }
 
-/** Tiny WinRAR-inspired stacked archive books strapped with a neon belt */
-export function ArchiveBooksIcon({ className = "h-4 w-4" }: IconProps) {
+export function DuePodLogoIcon({ className = "h-4 w-4" }: IconProps) {
+	const uid = useId();
+	const bodyId = `${uid}-body`;
+	const screenId = `${uid}-screen`;
 	return (
-		<svg
-			viewBox="0 0 16 16"
-			aria-hidden="true"
-			className={className}
-			shapeRendering="crispEdges"
-		>
-			<rect x="2" y="1" width="12" height="4" fill="#a855f7" stroke="#000" />
-			<rect x="2" y="5" width="12" height="4" fill="#3b82f6" stroke="#000" />
-			<rect x="2" y="9" width="12" height="4" fill="#22c55e" stroke="#000" />
-			<rect x="6" y="0" width="4" height="14" fill="#fbbf24" stroke="#000" />
-			<rect x="7" y="6" width="2" height="2" fill="#000" />
+		<svg viewBox="0 0 16 16" aria-hidden="true" className={className}>
+			<defs>
+				<linearGradient id={bodyId} x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stopColor="#f8fcff" />
+					<stop offset="100%" stopColor="#b8d9f2" />
+				</linearGradient>
+				<linearGradient id={screenId} x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stopColor="#7dd3fc" />
+					<stop offset="100%" stopColor="#0284c7" />
+				</linearGradient>
+			</defs>
+			<rect
+				x="3"
+				y="1"
+				width="10"
+				height="14"
+				rx="2.2"
+				fill={`url(#${bodyId})`}
+				stroke="#0b3b5c"
+				strokeWidth="1"
+			/>
+			<rect
+				x="4.5"
+				y="2.5"
+				width="7"
+				height="5"
+				rx="1"
+				fill={`url(#${screenId})`}
+				stroke="#075985"
+				strokeWidth="0.6"
+			/>
+			<circle
+				cx="8"
+				cy="11.2"
+				r="2.7"
+				fill="#e0f2fe"
+				stroke="#3877a3"
+				strokeWidth="0.6"
+			/>
+			<circle cx="8" cy="11.2" r="1" fill="#0284c7" />
 		</svg>
 	);
 }

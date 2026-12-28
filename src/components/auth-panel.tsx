@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import type { AuthUserDTO } from "@/lib/auth/validation";
-import { ArchiveBooksIcon, DiscIcon } from "./retro-icons";
+import { DiscIcon, DuePodLogoIcon } from "./retro-icons";
 
 interface AuthPanelProps {
 	onAuthenticated: (user: AuthUserDTO) => void;
@@ -90,7 +90,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 			{/* WinRAR Title Bar */}
 			<div className="win-titlebar flex items-center justify-between px-2 py-1">
 				<div className="flex items-center gap-1.5 font-mono text-[11px] font-bold">
-					<ArchiveBooksIcon className="h-3.5 w-3.5" />
+					<DuePodLogoIcon className="h-3.5 w-3.5" />
 					<span>DuePod v1.1 — [Sign In Required]</span>
 				</div>
 				<div aria-hidden="true" className="flex items-center gap-1">
