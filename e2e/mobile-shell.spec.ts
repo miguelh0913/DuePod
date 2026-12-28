@@ -52,10 +52,16 @@ test.describe("Handheld MP3-player mobile shell", () => {
 		await assertNoOverflow("Wall of Shame");
 
 		// Trigger .ics export from the mobile shell header.
+		await page
+			.getByRole("button", { name: "Export calendar or manage live feed" })
+			.click();
+		const calDialog = page.getByRole("dialog", { name: /Calendar Export/ });
+		await expect(calDialog).toBeVisible();
 		const [download] = await Promise.all([
 			page.waitForEvent("download"),
-			page.getByRole("link", { name: "Export calendar (.ics)" }).click(),
+			calDialog.getByRole("link", { name: "Download .ics" }).click(),
 		]);
+		await calDialog.getByRole("button", { name: "Done" }).click();
 		expect(download.suggestedFilename()).toBe("duepod-deadlines.ics");
 		const icsPath = await download.path();
 		const icsContent = readFileSync(icsPath as string, "utf8").replaceAll(

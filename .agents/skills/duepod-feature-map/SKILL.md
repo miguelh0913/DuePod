@@ -96,13 +96,14 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 | "edit name" / "handle editor" | **Handle Edit Form** (`xX_name_Xx`) | `src/components/deadline-tracker.tsx` | Saves via `PATCH /api/profile/handle`. Inline form under profile (desktop) or top header (mobile). |
 | "stress meter" / "battery bar" / "panic bar" | **Dynamic Stress Meter** (`duepod-battery`) | `src/components/deadline-tracker.tsx`, `src/lib/mood/engine.ts` | Computed from upcoming deadlines + weights (`Chill` / `Sweating` / `Full Panic!!`). |
 | "upper right buttons" / "question mark" / "X button" | **Window Caption Controls** (`?`, `_`, `□`, `×`) | `src/components/deadline-tracker.tsx` (`win-caption-btn`) | Only `?` is interactive (toggles help banner); `_`, `□`, `×` are decorative WinRAR chrome. |
-| "menu bar" (`File View Music Export Help`) | **Desktop WinRAR Menu Bar** | `src/components/deadline-tracker.tsx` | Shortcuts to `shame`, `fame`, `jukebox`, `.ics` download, and help banner. Shows `C:\Users\{handle}\DuePod\`. |
-| "top toolbar" / "chunky buttons" / "address bar" | **Desktop WinRAR Toolbar & DIR Bar** | `src/components/deadline-tracker.tsx` | View buttons + `.ICS` download + sunken `DIR: /{view}/{archiveName}` readout. |
+| "menu bar" (`File View Music Export Help`) | **Desktop WinRAR Menu Bar** | `src/components/deadline-tracker.tsx` | Shortcuts to `shame`, `fame`, `jukebox`, `CalendarFeedModal`, and help banner. Shows `C:\Users\{handle}\DuePod\`. |
+| "top toolbar" / "chunky buttons" / "address bar" | **Desktop WinRAR Toolbar & DIR Bar** | `src/components/deadline-tracker.tsx` | View buttons + `.ICS` (`CalendarFeedModal`) + sunken `DIR: /{view}/{archiveName}` readout. |
 | "left nav" / "folder list" / "archives list" | **Archive Folder Navigation** (`★ Archives`) | `src/components/deadline-tracker.tsx` (`nav[aria-label="DuePod views"]`) | Lists all 5 views with live count pills (hidden on `syllabus`). |
 | "mini player" / "sidebar music box" / "audio deck" / "pomodoro timer" | **SidebarAudioDeck** | `src/components/audio-deck.tsx`, `src/components/use-pomodoro.ts`, `src/lib/pomodoro.ts` | Persistent LCD track readout, EQ bars, seek/transport/volume, and collapsible 25/5 or 50/10 Pomodoro timer (localStorage + Web Audio chime + tab title). |
 | "mobile player bar" / "bar above the wheel" | **MobileNowPlayingBar** | `src/components/audio-deck.tsx` | Compact docked bar with play/pause, track title/time (opens Jukebox), active Pomodoro pill, and next button. |
 | "theme buttons" / "skin swatches" / "color squares" / "more skins" | **Skin Preset Switcher & SkinLibraryModal** (4 quick-picks + `More` → 12-theme grid) | `src/components/deadline-tracker.tsx`, `src/components/skin-library-modal.tsx`, `src/lib/theme/presets.ts`, `src/app/globals.css` | Frutiger Aero, Metalheart chrome, and Glass & Prism skins saved via `PATCH /api/profile/theme`. Sets `data-theme` on root in `app-shell.tsx`. |
 | "bottom bar" / "footer strip" | **Desktop WinRAR Status Bar** | `src/components/deadline-tracker.tsx` (`<footer>`) | Sunken panes: upcoming count, survived count, Mood %, playing track, `ONLINE`. |
+| "calendar popup" / "live feed" / ".ics button" | **CalendarFeedModal** | `src/components/calendar-feed-modal.tsx`, `src/lib/calendar/repository.ts` | Static `.ics` download + revocable SHA-256-hashed live `webcal://` / `https://` feed. |
 | "undo popup" / "undo toast" | **5-Second Undo Toast** (`duepod-undo-toast`) | `src/components/deadline-tracker.tsx`, `src/components/use-duepod-data.ts` | Viewport-fixed toast outside `.win-window` for delayed delete and status-toggle Undo. |
 | "round wheel" / "iPod wheel" / "click wheel" | **ClickWheel** | `src/components/click-wheel.tsx` | Mobile-only rotary scrub (`computeWheelStep`), `MENU`, `◀◀`, `▶▶`, center `OK`, bottom `FAME`/`SHAME` toggle. |
 | "login screen" / "email OTP box" | **AuthPanel** | `src/components/auth-panel.tsx` | 2-step `.edu` email → 6-digit OTP verification (`POST /api/auth/request` & `/verify`). |
@@ -125,12 +126,12 @@ Living spatial map connecting what appears on screen (desktop & mobile) to exact
 
 ## 5. Backend, Security & PWA Surface
 
-- **DB Schema:** `src/db/schema.ts` (`users`, `auth_tokens`, `sessions`, `courses`, `deadlines`, `parse_jobs`, `tracks`)
+- **DB Schema:** `src/db/schema.ts` (`users`, `auth_tokens`, `sessions`, `courses`, `deadlines`, `parse_jobs`, `tracks`, `calendar_feeds`)
 - **API Routes (`src/app/api/`):**
   - Auth: `POST /auth/request`, `POST /auth/verify`, `POST /auth/logout`, `GET /auth/me`
   - Profile: `PATCH /profile/handle`, `PATCH /profile/mood`, `PATCH /profile/theme`
   - Courses & Deadlines: `GET/POST /courses`, `PATCH/DELETE /courses/[id]`, `GET/POST /deadlines`, `PATCH/DELETE /deadlines/[id]`, `POST /deadlines/batch`
-  - Calendar: `GET /calendar/export.ics`
+  - Calendar: `GET /calendar/export.ics`, `POST/DELETE /calendar/feed`, `GET /calendar/feed/meta`, `GET /calendar/feed/[token]`
   - Syllabi: `POST /syllabi/presign`, `GET /syllabi/[jobId]`, `POST /syllabi/[jobId]/parse`, `PUT /syllabi/[jobId]/upload` (dev-only `404` in prod)
   - Tracks: `GET /tracks`, `POST /tracks/presign`, `POST /tracks/[trackId]/complete`, `GET /tracks/[trackId]/stream`, `PATCH/DELETE /tracks/[trackId]`, `PUT /tracks/[trackId]/upload` (dev-only `404` in prod)
   - Health: `GET /health`

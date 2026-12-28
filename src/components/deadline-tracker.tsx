@@ -17,6 +17,7 @@ import {
 } from "@/lib/theme/presets";
 import { type DuePodView, nextView, wrapIndex } from "@/lib/ui/duepod-view";
 import { MobileNowPlayingBar, SidebarAudioDeck } from "./audio-deck";
+import { CalendarFeedModal } from "./calendar-feed-modal";
 import { ClickWheel } from "./click-wheel";
 import { CoursesPanel } from "./courses-panel";
 import { HallOfFameView } from "./hall-of-fame-view";
@@ -136,6 +137,7 @@ export function DeadlineTracker({
 	const [handleDraft, setHandleDraft] = useState(user.username);
 	const [showHelp, setShowHelp] = useState(false);
 	const [showSkinLibrary, setShowSkinLibrary] = useState(false);
+	const [showCalendarModal, setShowCalendarModal] = useState(false);
 	const [flushingSignOut, setFlushingSignOut] = useState(false);
 	const [editingDeadlineId, setEditingDeadlineId] = useState<string | null>(
 		null,
@@ -249,6 +251,7 @@ export function DeadlineTracker({
 		function handleKeyDown(event: KeyboardEvent) {
 			if (
 				showSkinLibrary ||
+				showCalendarModal ||
 				(data.activeView === "shame" && editingDeadlineId !== null) ||
 				event.metaKey ||
 				event.ctrlKey ||
@@ -293,6 +296,7 @@ export function DeadlineTracker({
 		data.selectedDeadlineId,
 		editingDeadlineId,
 		handleSelectAction,
+		showCalendarModal,
 		showSkinLibrary,
 		stepSelection,
 	]);
@@ -356,7 +360,7 @@ export function DeadlineTracker({
 			{/* Main WinRAR Application Window */}
 			<div
 				className="win-window flex min-h-0 flex-1 flex-col"
-				inert={showSkinLibrary || undefined}
+				inert={showSkinLibrary || showCalendarModal || undefined}
 			>
 				{/* Title Bar */}
 				<div className="win-titlebar flex shrink-0 items-center justify-between gap-2 px-2 py-1">
@@ -421,13 +425,13 @@ export function DeadlineTracker({
 						>
 							Music
 						</button>
-						<a
-							href="/api/calendar/export.ics"
-							download="duepod-deadlines.ics"
+						<button
+							type="button"
+							onClick={() => setShowCalendarModal(true)}
 							className="duepod-focus px-2 py-0.5 hover:bg-[var(--dp-sel-bg)] hover:text-[var(--dp-sel-ink)]"
 						>
 							Export
-						</a>
+						</button>
 						<button
 							type="button"
 							onClick={() => setShowHelp((prev) => !prev)}
@@ -461,14 +465,14 @@ export function DeadlineTracker({
 								</button>
 							);
 						})}
-						<a
-							href="/api/calendar/export.ics"
-							download="duepod-deadlines.ics"
+						<button
+							type="button"
+							onClick={() => setShowCalendarModal(true)}
 							className="win-btn duepod-focus flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] font-bold uppercase"
 						>
 							<FloppyIcon className="h-3.5 w-3.5 shrink-0" />
 							<span>.ICS</span>
-						</a>
+						</button>
 					</div>
 
 					{/* Quick address bar readout */}
@@ -769,13 +773,13 @@ export function DeadlineTracker({
 								</p>
 							) : null}
 							<div className="grid grid-cols-2 gap-1 pt-1 border-t border-[var(--dp-chassis-edge)]">
-								<a
-									href="/api/calendar/export.ics"
-									download="duepod-deadlines.ics"
+								<button
+									type="button"
+									onClick={() => setShowCalendarModal(true)}
 									className="win-btn duepod-focus flex items-center justify-center px-2 py-1 font-mono text-[10px] font-bold uppercase"
 								>
 									Export .ics
-								</a>
+								</button>
 								<button
 									type="button"
 									disabled={signingOut || flushingSignOut}
@@ -852,14 +856,14 @@ export function DeadlineTracker({
 										More
 									</button>
 								</div>
-								<a
-									href="/api/calendar/export.ics"
-									download="duepod-deadlines.ics"
-									aria-label="Export calendar (.ics)"
+								<button
+									type="button"
+									aria-label="Export calendar or manage live feed"
+									onClick={() => setShowCalendarModal(true)}
 									className="win-btn duepod-focus px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase whitespace-nowrap"
 								>
 									.ICS
-								</a>
+								</button>
 								<button
 									type="button"
 									disabled={signingOut || flushingSignOut}
@@ -1091,9 +1095,15 @@ export function DeadlineTracker({
 				onClose={() => setShowSkinLibrary(false)}
 			/>
 
+			<CalendarFeedModal
+				open={showCalendarModal}
+				onClose={() => setShowCalendarModal(false)}
+				onUnauthenticated={onUnauthenticated}
+			/>
+
 			{data.undoToast ? (
 				<div
-					inert={showSkinLibrary || undefined}
+					inert={showSkinLibrary || showCalendarModal || undefined}
 					className="win-raised duepod-undo-toast fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex items-center justify-between gap-2 px-2.5 py-1.5 font-mono text-xs text-[var(--dp-ink)] shadow-lg md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-96"
 				>
 					<span role="status" className="min-w-0 truncate">

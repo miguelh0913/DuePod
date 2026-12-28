@@ -15,6 +15,13 @@
 			"when": 1798346462708,
 			"tag": "0001_mood_emoji_and_tracks",
 			"breakpoints": true
+		},
+		{
+			"idx": 2,
+			"version": "7",
+			"when": 1798447087257,
+			"tag": "0002_calendar_feeds",
+			"breakpoints": true
 		}
 	]
 }

@@ -16,6 +16,7 @@ export const CALENDAR_HEADERS = [
 
 export interface SerializeCalendarOptions {
 	dtstamp?: Date;
+	refreshIntervalHours?: number;
 }
 
 /**
@@ -132,6 +133,16 @@ export function serializeDeadlinesToIcs(
 	const dtstamp = formatUtcTimestamp(options.dtstamp ?? new Date());
 	const sorted = [...deadlines].sort(compareDeadlinesDeterministically);
 	const lines: string[] = [...CALENDAR_HEADERS];
+	if (
+		options.refreshIntervalHours &&
+		Number.isInteger(options.refreshIntervalHours) &&
+		options.refreshIntervalHours > 0
+	) {
+		lines.push(
+			`REFRESH-INTERVAL;VALUE=DURATION:PT${options.refreshIntervalHours}H`,
+			`X-PUBLISHED-TTL:PT${options.refreshIntervalHours}H`,
+		);
+	}
 
 	for (const deadline of sorted) {
 		const startDate = new Date(deadline.dueAt);

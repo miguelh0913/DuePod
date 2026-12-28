@@ -20,7 +20,9 @@ export type RateLimiterName =
 	| "syllabusBurst"
 	| "trackUpload"
 	| "trackStream"
-	| "calendarExport";
+	| "calendarExport"
+	| "calendarFeedIp"
+	| "calendarFeedToken";
 
 export type RateLimitFailureMode = "closed" | "open";
 
@@ -106,6 +108,20 @@ export const RATE_LIMIT_SPECS: Record<RateLimiterName, LimiterSpec> = {
 	calendarExport: {
 		prefix: "duepod:rl:calendar-export",
 		limit: 20,
+		windowMs: 10 * 60 * 1000,
+		windowDuration: "10 m",
+		failureMode: "closed",
+	},
+	calendarFeedIp: {
+		prefix: "duepod:rl:calendar-feed-ip",
+		limit: 60,
+		windowMs: 10 * 60 * 1000,
+		windowDuration: "10 m",
+		failureMode: "closed",
+	},
+	calendarFeedToken: {
+		prefix: "duepod:rl:calendar-feed-token",
+		limit: 30,
 		windowMs: 10 * 60 * 1000,
 		windowDuration: "10 m",
 		failureMode: "closed",

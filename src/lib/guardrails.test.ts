@@ -286,6 +286,7 @@ describe("repository guardrails (automated regression checks)", () => {
 			"src/app/api/auth/request/route.ts",
 			"src/app/api/auth/verify/route.ts",
 			"src/app/api/auth/logout/route.ts",
+			"src/app/api/calendar/feed/[token]/route.ts",
 		]);
 		const devOnlyUploadRoutes = new Set([
 			"src/app/api/syllabi/[jobId]/upload/route.ts",
@@ -390,6 +391,7 @@ describe("repository guardrails (automated regression checks)", () => {
 			"/auth/request",
 			"/auth/verify",
 			"/auth/logout",
+			"/calendar/feed/[token]",
 		]);
 		const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

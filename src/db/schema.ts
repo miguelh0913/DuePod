@@ -198,6 +198,23 @@ export const tracks = pgTable(
 	],
 );
 
+export const calendarFeeds = pgTable("calendar_feeds", {
+	id: uuid("id").defaultRandom().primaryKey(),
+	userId: uuid("user_id")
+		.notNull()
+		.unique()
+		.references(() => users.id, { onDelete: "cascade" }),
+	tokenHash: text("token_hash").notNull().unique(),
+	statusFilter: deadlineStatusEnum("status_filter")
+		.notNull()
+		.default("upcoming"),
+	lastAccessedAt: timestamp("last_accessed_at", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true })
+		.notNull()
+		.defaultNow(),
+	revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
 export type User = typeof users.$inferSelect;
 export type Course = typeof courses.$inferSelect;
 export type Deadline = typeof deadlines.$inferSelect;
@@ -210,3 +227,4 @@ export type ParseJobStatus = ParseJob["status"];
 export type Track = typeof tracks.$inferSelect;
 export type NewTrack = typeof tracks.$inferInsert;
 export type TrackStatus = Track["status"];
+export type CalendarFeed = typeof calendarFeeds.$inferSelect;

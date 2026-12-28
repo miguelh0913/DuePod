@@ -42,13 +42,18 @@ test.describe("Calendar .ics export", () => {
 			page.getByRole("heading", { name: "Wall of Shame" }),
 		).toBeVisible();
 
-		const exportLink = isMobile
-			? page.getByRole("link", { name: "Export calendar (.ics)" })
-			: page.getByRole("link", { name: "Export .ics" });
+		const openBtn = isMobile
+			? page.getByRole("button", {
+					name: "Export calendar or manage live feed",
+				})
+			: page.getByRole("button", { name: "Export .ics" });
+		await openBtn.click();
+		const dialog = page.getByRole("dialog", { name: /Calendar Export/ });
+		await expect(dialog).toBeVisible();
 
 		const [download] = await Promise.all([
 			page.waitForEvent("download"),
-			exportLink.click(),
+			dialog.getByRole("link", { name: "Download .ics" }).click(),
 		]);
 
 		expect(download.suggestedFilename()).toBe("duepod-deadlines.ics");
